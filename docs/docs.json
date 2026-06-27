@@ -1,107 +1,243 @@
 {
   "fn": {
-    "syntax": "fn name(params) -> type { ... }",
-    "description": "Defines a new function."
+    "syntax": "fn nombre(param: tipo) {\n  -- cuerpo\n}",
+    "description": "Define una función en Orion.",
+    "example": "fn suma(a: int, b: int) {\n  return a + b\n}"
   },
   "main": {
-    "syntax": "fn main() { ... }",
-    "description": "Entry point of an Orion program."
+    "syntax": "fn main() {\n  -- punto de entrada\n}",
+    "description": "Función principal — punto de entrada del programa."
   },
   "if": {
-    "syntax": "if (condition) { ... } else { ... }",
-    "description": "Conditional statement that executes code based on a condition."
+    "syntax": "if condicion {\n  -- rama verdadera\n} else {\n  -- rama falsa\n}",
+    "description": "Sentencia condicional. No requiere paréntesis.",
+    "example": "if edad > 18 {\n  show \"mayor de edad\"\n} else {\n  show \"menor\"\n}"
+  },
+  "elsif": {
+    "syntax": "if cond1 {\n  ...\n} elsif cond2 {\n  ...\n} else {\n  ...\n}",
+    "description": "Rama adicional de un if. Se escribe 'elsif' (sin 'e' al final).",
+    "example": "if x > 0 {\n  show \"positivo\"\n} elsif x < 0 {\n  show \"negativo\"\n} else {\n  show \"cero\"\n}"
   },
   "for": {
-    "syntax": "for (i = 0; i < n; i++) { ... }",
-    "description": "Classic for loop with initialization, condition, and increment."
+    "syntax": "for item in lista {\n  -- body\n}\n\nfor i in 0..10 {\n  -- rango\n}",
+    "description": "Itera sobre una lista o rango. No usa C-style (i=0; i<n; i++).",
+    "example": "for nombre in [\"Ana\", \"Luis\"] {\n  show nombre\n}"
   },
   "while": {
-    "syntax": "while (condition) { ... }",
-    "description": "Loop that executes as long as the condition is true."
+    "syntax": "while condicion {\n  -- body\n}",
+    "description": "Bucle que se ejecuta mientras la condición sea verdadera.",
+    "example": "while x > 0 {\n  x = x - 1\n}"
   },
   "match": {
-    "syntax": "match (value) { case X: {...} default: {...} }",
-    "description": "Pattern matching expression, similar to switch but more powerful."
+    "syntax": "match valor {\n  caso1 => { ... }\n  caso2 => { ... }\n}",
+    "description": "Pattern matching — como switch pero más potente.",
+    "example": "match estado {\n  \"ok\" => { show \"todo bien\" }\n  \"error\" => { show \"fallo\" }\n}"
   },
   "return": {
-    "syntax": "return value;",
-    "description": "Exits a function and optionally returns a value."
+    "syntax": "return valor",
+    "description": "Retorna un valor desde una función. Sin punto y coma.",
+    "example": "fn doble(n: int) {\n  return n * 2\n}"
   },
   "break": {
-    "syntax": "break;",
-    "description": "Terminates the nearest loop immediately."
+    "syntax": "break",
+    "description": "Termina el bucle más cercano inmediatamente."
   },
   "continue": {
-    "syntax": "continue;",
-    "description": "Skips the rest of the current loop iteration."
+    "syntax": "continue",
+    "description": "Salta al siguiente ciclo del bucle actual."
   },
-  "import": {
-    "syntax": "import module from path;",
-    "description": "Imports a module or file."
-  },
-  "let": {
-    "syntax": "let x = value;",
-    "description": "Declares a mutable variable."
+  "use": {
+    "syntax": "use modulo\nuse modulo as alias",
+    "description": "Importa un módulo estándar de Orion. Reemplaza 'import'.",
+    "example": "use fs\nuse json as j"
   },
   "const": {
-    "syntax": "const x = value;",
-    "description": "Declares an immutable constant."
+    "syntax": "const NOMBRE = valor\nconst NOMBRE: tipo = valor",
+    "description": "Declara una constante inmutable.",
+    "example": "const PI = 3.14159\nconst MAX: int = 100"
+  },
+  "shape": {
+    "syntax": "shape NombreShape {\n  campo: tipo\n  on_create(params) {\n    -- constructor\n  }\n  act metodo() {\n    -- método\n  }\n}",
+    "description": "Define un tipo de dato con campos y métodos (equivalente a clase).",
+    "example": "shape Persona {\n  nombre: string\n  edad: int\n  on_create(n, e) {\n    self.nombre = n\n    self.edad = e\n  }\n  act saludar() {\n    show \"Hola, soy \" + self.nombre\n  }\n}"
+  },
+  "act": {
+    "syntax": "act nombre(params) {\n  -- cuerpo del método\n}",
+    "description": "Define un método dentro de un shape. Se usa 'self' para acceder a campos.",
+    "example": "act area() {\n  return self.ancho * self.alto\n}"
+  },
+  "attempt": {
+    "syntax": "attempt {\n  -- código que puede fallar\n} handle err {\n  show err\n}",
+    "description": "Manejo de errores. Equivalente a try/catch.",
+    "example": "attempt {\n  x = 10 / 0\n} handle err {\n  show \"Error: \" + err\n}"
+  },
+  "handle": {
+    "syntax": "handle err {\n  -- manejo del error\n}",
+    "description": "Bloque de captura de errores, siempre usado después de 'attempt'."
+  },
+  "think": {
+    "syntax": "think \"prompt de IA\"",
+    "description": "Llama a una IA (Claude/OpenAI) directamente desde el código.",
+    "example": "respuesta = think \"¿Cuál es la capital de Francia?\"\nshow respuesta"
+  },
+  "show": {
+    "syntax": "show valor\nshow \"texto ${variable}\"",
+    "description": "Muestra un valor en la consola. Soporta interpolación con ${...}.",
+    "example": "show \"Hola mundo\"\nshow 42\nshow \"Resultado: ${x + y}\""
   },
   "int": {
-    "syntax": "int x = 10;",
-    "description": "Integer type."
+    "syntax": "x: int = 10",
+    "description": "Tipo entero. Se usa como anotación de tipo: nombre: int = valor.",
+    "example": "edad: int = 25"
   },
   "float": {
-    "syntax": "float y = 3.14;",
-    "description": "Floating-point type."
+    "syntax": "y: float = 3.14",
+    "description": "Tipo de punto flotante.",
+    "example": "precio: float = 9.99"
   },
   "string": {
-    "syntax": "string s = \"Hello\";",
-    "description": "Sequence of characters."
+    "syntax": "s: string = \"Hola\"",
+    "description": "Cadena de texto. Soporta interpolación con ${variable}.",
+    "example": "nombre: string = \"Orion\"\nshow \"Lenguaje: ${nombre}\""
   },
   "bool": {
-    "syntax": "bool flag = true;",
-    "description": "Boolean type, can be true or false."
+    "syntax": "flag: bool = yes",
+    "description": "Tipo booleano. Los literales son 'yes' y 'no' (no true/false).",
+    "example": "activo: bool = yes\nif activo {\n  show \"está activo\"\n}"
   },
   "list": {
-    "syntax": "list<int> nums = [1, 2, 3];",
-    "description": "List (array) collection type."
+    "syntax": "nums: list = [1, 2, 3]",
+    "description": "Lista (array) de valores.",
+    "example": "nombres = [\"Ana\", \"Luis\", \"María\"]\nfor n in nombres {\n  show n\n}"
   },
-  "map": {
-    "syntax": "map<string, int> scores = {\"Alice\": 10};",
-    "description": "Key-value dictionary type."
-  },
-  "true": {
-    "syntax": "true",
-    "description": "Boolean literal representing truth."
-  },
-  "false": {
-    "syntax": "false",
-    "description": "Boolean literal representing falsehood."
+  "dict": {
+    "syntax": "datos: dict = {\"clave\": valor}",
+    "description": "Diccionario clave-valor.",
+    "example": "config = {\"host\": \"localhost\", \"port\": 8080}"
   },
   "null": {
     "syntax": "null",
-    "description": "Represents the absence of a value."
-  },
-  "print": {
-    "syntax": "print(\"message\");",
-    "description": "Outputs text or values to the console."
+    "description": "Representa la ausencia de un valor."
   },
   "input": {
-    "syntax": "let name = input(\"Enter your name: \");",
-    "description": "Reads input from the user."
+    "syntax": "nombre = input(\"Ingresa tu nombre: \")",
+    "description": "Lee texto del usuario desde la consola.",
+    "example": "nombre = input(\"¿Cómo te llamas? \")\nshow \"Hola \" + nombre"
   },
   "len": {
-    "syntax": "len(listOrString);",
-    "description": "Returns the length of a list or string."
+    "syntax": "len(valor)",
+    "description": "Retorna la longitud de una lista, string o diccionario.",
+    "example": "len([1, 2, 3])  -- 3\nlen(\"hola\")     -- 4"
   },
-  "typeof": {
-    "syntax": "typeof(value);",
-    "description": "Returns the type of a value."
+  "type": {
+    "syntax": "type(valor)",
+    "description": "Retorna el tipo de un valor como string: \"int\", \"float\", \"string\", \"bool\", \"list\", \"dict\", \"null\".",
+    "example": "type(42)      -- \"int\"\ntype(\"hola\")  -- \"string\"\ntype([])      -- \"list\""
+  },
+  "str": {
+    "syntax": "str(valor)",
+    "description": "Convierte cualquier valor a string.",
+    "example": "str(42)     -- \"42\"\nstr(3.14)   -- \"3.14\"\nstr(yes)    -- \"true\""
+  },
+  "int": {
+    "syntax": "int(valor)",
+    "description": "Convierte un valor a entero.",
+    "example": "int(\"42\")   -- 42\nint(3.9)    -- 3\nint(yes)    -- 1"
+  },
+  "float": {
+    "syntax": "float(valor)",
+    "description": "Convierte un valor a punto flotante.",
+    "example": "float(\"3.14\")  -- 3.14\nfloat(10)      -- 10.0"
+  },
+  "bool": {
+    "syntax": "bool(valor)",
+    "description": "Convierte un valor a booleano. Retorna no para 0, \"\", [], {} y null.",
+    "example": "bool(1)    -- yes\nbool(0)    -- no\nbool(\"\")   -- no"
+  },
+  "range": {
+    "syntax": "range(fin)\nrange(inicio, fin)\nrange(inicio, fin, paso)",
+    "description": "Genera una lista de enteros. Con 1 argumento: 0..fin. Con 2: inicio..fin. Con 3: inicio..fin con paso.",
+    "example": "range(5)        -- [0, 1, 2, 3, 4]\nrange(2, 6)     -- [2, 3, 4, 5]\nrange(0, 10, 2) -- [0, 2, 4, 6, 8]"
+  },
+  "keys": {
+    "syntax": "keys(dict)",
+    "description": "Retorna una lista con todas las claves de un diccionario.",
+    "example": "d = {\"a\": 1, \"b\": 2}\nkeys(d)  -- [\"a\", \"b\"]"
+  },
+  "values": {
+    "syntax": "values(dict)",
+    "description": "Retorna una lista con todos los valores de un diccionario.",
+    "example": "d = {\"a\": 1, \"b\": 2}\nvalues(d)  -- [1, 2]"
+  },
+  "abs": {
+    "syntax": "abs(numero)",
+    "description": "Retorna el valor absoluto de un número entero o flotante.",
+    "example": "abs(-5)    -- 5\nabs(-3.14) -- 3.14"
+  },
+  "max": {
+    "syntax": "max(lista)\nmax(a, b, ...)",
+    "description": "Retorna el valor máximo de una lista o de los argumentos dados.",
+    "example": "max([3, 1, 4, 1, 5])  -- 5\nmax(10, 20, 15)       -- 20"
+  },
+  "min": {
+    "syntax": "min(lista)\nmin(a, b, ...)",
+    "description": "Retorna el valor mínimo de una lista o de los argumentos dados.",
+    "example": "min([3, 1, 4, 1, 5])  -- 1\nmin(10, 20, 15)       -- 10"
+  },
+  "sum": {
+    "syntax": "sum(lista)\nsum(a, b, ...)",
+    "description": "Suma todos los valores de una lista o los argumentos dados.",
+    "example": "sum([1, 2, 3, 4])  -- 10\nsum(5, 10, 15)     -- 30"
+  },
+  "round": {
+    "syntax": "round(numero)\nround(numero, decimales)",
+    "description": "Redondea un número. Sin segundo argumento retorna entero; con decimales retorna float.",
+    "example": "round(3.7)    -- 4\nround(3.567, 2) -- 3.57"
+  },
+  "floor": {
+    "syntax": "floor(numero)",
+    "description": "Redondea hacia abajo al entero más cercano.",
+    "example": "floor(3.9)  -- 3\nfloor(-1.2) -- -2"
+  },
+  "ceil": {
+    "syntax": "ceil(numero)",
+    "description": "Redondea hacia arriba al entero más cercano.",
+    "example": "ceil(3.1)  -- 4\nceil(-1.9) -- -1"
+  },
+  "sqrt": {
+    "syntax": "sqrt(numero)",
+    "description": "Retorna la raíz cuadrada de un número. Error si el número es negativo.",
+    "example": "sqrt(9)   -- 3.0\nsqrt(2.0) -- 1.4142..."
+  },
+  "pow": {
+    "syntax": "pow(base, exponente)",
+    "description": "Eleva la base al exponente. Retorna float.",
+    "example": "pow(2, 10)  -- 1024.0\npow(3, 3)   -- 27.0"
+  },
+  "upper": {
+    "syntax": "upper(string)",
+    "description": "Convierte un string a mayúsculas.",
+    "example": "upper(\"hola\")  -- \"HOLA\""
+  },
+  "lower": {
+    "syntax": "lower(string)",
+    "description": "Convierte un string a minúsculas.",
+    "example": "lower(\"ORION\")  -- \"orion\""
+  },
+  "strip": {
+    "syntax": "strip(string)",
+    "description": "Elimina espacios en blanco al inicio y al final de un string.",
+    "example": "strip(\"  hola  \")  -- \"hola\""
+  },
+  "reverse": {
+    "syntax": "reverse(string_o_lista)",
+    "description": "Invierte un string o una lista.",
+    "example": "reverse(\"abc\")     -- \"cba\"\nreverse([1, 2, 3]) -- [3, 2, 1]"
   },
   "assert": {
-    "syntax": "assert(condition);",
-    "description": "Checks that a condition is true; throws an error if not."
+    "syntax": "assert(condicion)\nassert(condicion, mensaje)",
+    "description": "Verifica que una condición sea verdadera. Lanza un error si falla.",
+    "example": "assert(x > 0)\nassert(len(lista) > 0, \"lista vacía\")"
   },
   "+": {
     "syntax": "a + b",
@@ -793,10 +929,6 @@
   "no": {
     "syntax": "no",
     "description": "Boolean literal representing falsehood in Orion (equivalent to false)."
-  },
-  "show": {
-    "syntax": "show(value)",
-    "description": "Muestra un valor en la consola Orion."
   },
   "log": {
     "syntax": "use log",

@@ -1,35 +1,54 @@
 {
   "name": "orion-lang",
-  "displayName": "Orion Lang",
-  "description": "Soporte para lenguaje de programación Orion",
-  "version": "0.0.1",
+  "displayName": "Orion Language",
+  "description": "Soporte completo para el lenguaje de programación Orion: syntax highlighting, IntelliSense, diagnósticos reales del compilador, watch mode, test explorer, REPL, route explorer, shape diagram y más.",
+  "version": "0.5.0",
+  "publisher": "AngelZapata",
+  "author": {
+    "name": "Angel Zapata",
+    "email": "zapata.axuariogabriel@gmail.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AngelZapata/orion-language"
+  },
+  "license": "MIT",
   "engines": {
-    "vscode": "^1.103.0"
+    "vscode": "^1.85.0"
   },
   "categories": [
-    "Programming Languages"
+    "Programming Languages",
+    "Linters",
+    "Formatters",
+    "Snippets",
+    "Themes",
+    "Testing"
+  ],
+  "keywords": [
+    "orion",
+    "orion-lang",
+    "orion language",
+    "programming language",
+    "lsp",
+    "intellisense"
   ],
   "icon": "images/orion.png",
+  "galleryBanner": {
+    "color": "#0D1117",
+    "theme": "dark"
+  },
   "main": "./extension.js",
-  "activationEvents": [
-  ],
+  "activationEvents": [],
   "contributes": {
     "languages": [
       {
         "id": "orion",
-        "aliases": [
-          "Orion",
-          "orion"
-        ],
-        "extensions": [
-          ".orx",
-          ".or",
-          ".orion"
-        ],
+        "aliases": ["Orion", "orion"],
+        "extensions": [".orx", ".or", ".orion"],
         "configuration": "./language-configuration.json",
         "icon": {
           "light": "images/orion.png",
-          "dark": "images/orion.png"
+          "dark":  "images/orion.png"
         }
       }
     ],
@@ -56,13 +75,73 @@
     "commands": [
       {
         "command": "orion-lang.runOrionFile",
-        "title": "Run Orion File",
+        "title": "Orion: Ejecutar archivo",
         "icon": "$(play)"
       },
       {
         "command": "orion-lang.restartLanguageServer",
-        "title": "Restart Orion Language Server",
+        "title": "Orion: Reiniciar Language Server",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "orion-lang.watchFile",
+        "title": "Orion: Iniciar Watch Mode",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "orion-lang.stopWatch",
+        "title": "Orion: Detener Watch Mode",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "orion-lang.openRepl",
+        "title": "Orion: Abrir REPL",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "orion-lang.sendToRepl",
+        "title": "Orion: Enviar selección al REPL",
+        "icon": "$(run)"
+      },
+      {
+        "command": "orion-lang.showRoutes",
+        "title": "Orion: Route Explorer",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "orion-lang.showShapeDiagram",
+        "title": "Orion: Shape Diagram",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "orion-lang.checkFile",
+        "title": "Orion: Verificar archivo (compilador)",
+        "icon": "$(check)"
+      },
+      {
+        "command": "orion-lang.previewThink",
+        "title": "Orion: Ejecutar think/sense",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "orion-lang.openPackageManager",
+        "title": "Orion: Package Manager",
+        "icon": "$(package)"
+      },
+      {
+        "command": "orion-lang.generateDocs",
+        "title": "Orion: Generar Documentación",
+        "icon": "$(book)"
+      },
+      {
+        "command": "orion-lang.showImportGraph",
+        "title": "Orion: Import Graph",
+        "icon": "$(type-hierarchy-sub)"
+      },
+      {
+        "command": "orion-lang.runSelectionJupyter",
+        "title": "Orion: Ejecutar Selección (Interactivo)",
+        "icon": "$(run-above)"
       }
     ],
     "menus": {
@@ -70,68 +149,216 @@
         {
           "when": "resourceExtname == .orx || resourceExtname == .or || resourceExtname == .orion",
           "command": "orion-lang.runOrionFile",
-          "group": "navigation"
+          "group": "navigation@1"
+        },
+        {
+          "when": "resourceExtname == .orx || resourceExtname == .or || resourceExtname == .orion",
+          "command": "orion-lang.watchFile",
+          "group": "navigation@2"
+        },
+        {
+          "when": "resourceExtname == .orx || resourceExtname == .or || resourceExtname == .orion",
+          "command": "orion-lang.showRoutes",
+          "group": "navigation@3"
+        },
+        {
+          "when": "resourceExtname == .orx || resourceExtname == .or || resourceExtname == .orion",
+          "command": "orion-lang.showShapeDiagram",
+          "group": "navigation@4"
+        },
+        {
+          "when": "resourceExtname == .orx || resourceExtname == .or || resourceExtname == .orion",
+          "command": "orion-lang.openPackageManager",
+          "group": "navigation@5"
+        },
+        {
+          "when": "resourceExtname == .orx || resourceExtname == .or || resourceExtname == .orion",
+          "command": "orion-lang.generateDocs",
+          "group": "navigation@6"
+        },
+        {
+          "when": "resourceExtname == .orx || resourceExtname == .or || resourceExtname == .orion",
+          "command": "orion-lang.showImportGraph",
+          "group": "navigation@7"
+        }
+      ],
+      "editor/context": [
+        {
+          "when": "editorLangId == orion && editorHasSelection",
+          "command": "orion-lang.runSelectionJupyter",
+          "group": "orion@1"
+        },
+        {
+          "when": "editorLangId == orion && editorHasSelection",
+          "command": "orion-lang.sendToRepl",
+          "group": "orion@2"
+        },
+        {
+          "when": "editorLangId == orion",
+          "command": "orion-lang.checkFile",
+          "group": "orion@3"
+        },
+        {
+          "when": "editorLangId == orion",
+          "command": "orion-lang.generateDocs",
+          "group": "orion@4"
+        },
+        {
+          "when": "editorLangId == orion",
+          "command": "orion-lang.showImportGraph",
+          "group": "orion@5"
+        },
+        {
+          "when": "editorLangId == orion",
+          "command": "orion-lang.showShapeDiagram",
+          "group": "orion@6"
+        },
+        {
+          "when": "editorLangId == orion",
+          "command": "orion-lang.showRoutes",
+          "group": "orion@7"
         }
       ],
       "commandPalette": [
-        {
-          "command": "orion-lang.runOrionFile",
-          "when": "editorLangId == orion"
-        },
-        {
-          "command": "orion-lang.restartLanguageServer",
-          "when": "editorLangId == orion"
-        }
+        { "command": "orion-lang.runOrionFile",           "when": "editorLangId == orion" },
+        { "command": "orion-lang.restartLanguageServer",  "when": "editorLangId == orion" },
+        { "command": "orion-lang.watchFile",              "when": "editorLangId == orion" },
+        { "command": "orion-lang.stopWatch",              "when": "editorLangId == orion" },
+        { "command": "orion-lang.openRepl",               "when": "editorLangId == orion" },
+        { "command": "orion-lang.sendToRepl",             "when": "editorLangId == orion && editorHasSelection" },
+        { "command": "orion-lang.showRoutes",             "when": "editorLangId == orion" },
+        { "command": "orion-lang.showShapeDiagram",       "when": "editorLangId == orion" },
+        { "command": "orion-lang.checkFile",              "when": "editorLangId == orion" },
+        { "command": "orion-lang.openPackageManager",     "when": "editorLangId == orion" },
+        { "command": "orion-lang.generateDocs",           "when": "editorLangId == orion" },
+        { "command": "orion-lang.showImportGraph",        "when": "editorLangId == orion" },
+        { "command": "orion-lang.runSelectionJupyter",    "when": "editorLangId == orion" }
       ]
     },
+    "keybindings": [
+      {
+        "command": "orion-lang.runSelectionJupyter",
+        "key": "shift+enter",
+        "when": "editorLangId == orion && editorHasSelection"
+      },
+      {
+        "command": "orion-lang.runOrionFile",
+        "key": "ctrl+shift+r",
+        "when": "editorLangId == orion"
+      },
+      {
+        "command": "orion-lang.generateDocs",
+        "key": "ctrl+shift+d",
+        "when": "editorLangId == orion"
+      },
+      {
+        "command": "orion-lang.showImportGraph",
+        "key": "ctrl+shift+g",
+        "when": "editorLangId == orion"
+      }
+    ],
+    "breakpoints": [
+      { "language": "orion" }
+    ],
+    "debuggers": [
+      {
+        "type": "orion",
+        "label": "Orion Debug",
+        "languages": ["orion"],
+        "configurationAttributes": {
+          "launch": {
+            "required": ["program"],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Archivo .orx a depurar.",
+                "default": "${file}"
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Pausar automáticamente en la primera línea.",
+                "default": true
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "orion",
+            "request": "launch",
+            "name": "Debug Orion",
+            "program": "${file}",
+            "stopOnEntry": true
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "Orion: Debug archivo actual",
+            "description": "Depurar el archivo .orx activo",
+            "body": {
+              "type": "orion",
+              "request": "launch",
+              "name": "${1:Debug Orion}",
+              "program": "^\"\\${file}\"",
+              "stopOnEntry": true
+            }
+          }
+        ]
+      }
+    ],
     "configuration": {
       "type": "object",
       "title": "Orion",
       "properties": {
+        "orion.executablePath": {
+          "type": "string",
+          "default": "",
+          "description": "Ruta al ejecutable orion.exe (orion-vm/target/release/orion.exe). Si está vacío, se detecta automáticamente."
+        },
+"orion.enableDiagnostics": {
+          "type": "boolean",
+          "default": true,
+          "description": "Habilitar diagnósticos de sintaxis y semántica en tiempo real (LSP)."
+        },
+        "orion.enableCompilerDiagnostics": {
+          "type": "boolean",
+          "default": true,
+          "description": "Ejecutar orion --check al guardar para mostrar errores reales del compilador Rust en el panel de Problemas."
+        },
+        "orion.enableInlayHints": {
+          "type": "boolean",
+          "default": true,
+          "description": "Mostrar inlay hints de tipos inferidos inline (x: int, resultado: string)."
+        },
+        "orion.maxProblems": {
+          "type": "number",
+          "default": 100,
+          "description": "Número máximo de problemas reportados por el servidor."
+        },
         "orion.trace.server": {
           "scope": "window",
           "type": "string",
-          "enum": [
-            "off",
-            "messages",
-            "verbose"
-          ],
+          "enum": ["off", "messages", "verbose"],
           "default": "off",
-          "description": "Traces the communication between VS Code and the Orion language server."
-        },
-        "orion.enableIntelliSense": {
-          "scope": "window",
-          "type": "boolean",
-          "default": true,
-          "description": "Enable IntelliSense features for Orion."
-        },
-        "orion.maxNumberOfProblems": {
-          "scope": "resource",
-          "type": "number",
-          "default": 100,
-          "description": "Controls the maximum number of problems produced by the server."
+          "description": "Traza la comunicación entre VS Code y el Orion Language Server."
         }
       }
     }
   },
-  "iconThemes": [
-    {
-      "id": "orion-icons",
-      "label": "Orion Icons",
-      "path": "./images/orion-icon-theme.json"
-    }
-  ],
   "scripts": {
-    "vscode:prepublish": "npm run compile",
-    "compile": "tsc -p ./",
-    "watch": "tsc -watch -p ./"
+    "vscode:prepublish": "echo 'Ready'",
+    "copy-bin": "node scripts/copy-bin.js",
+    "package": "npm run copy-bin && vsce package",
+    "publish": "npm run copy-bin && vsce publish"
   },
   "dependencies": {
-    "vscode-languageclient": "^8.1.0"
+    "vscode-languageclient": "^8.1.0",
+    "vscode-languageserver": "^8.1.0",
+    "vscode-languageserver-textdocument": "^1.0.11"
   },
   "devDependencies": {
-    "@types/vscode": "^1.103.0",
-    "@types/node": "^16.x",
-    "typescript": "^4.9.4"
+    "@types/vscode": "^1.85.0",
+    "@types/node": "^18.x",
+    "@vscode/vsce": "^2.22.0"
   }
 }

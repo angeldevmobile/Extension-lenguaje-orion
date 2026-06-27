@@ -4,93 +4,21 @@
   "scopeName": "source.orion",
   "patterns": [
     { "include": "#comments" },
+    { "include": "#strings" },
     { "include": "#keywords" },
-    { "include": "#modules" },
-    { "include": "#functions" },
     { "include": "#types" },
     { "include": "#constants" },
-    { "include": "#strings" },
     { "include": "#numbers" },
+    { "include": "#shapes" },
+    { "include": "#functions" },
     { "include": "#operators" },
-    { "include": "#annotations" },
     { "include": "#function-calls" },
     { "include": "#variables" }
   ],
   "repository": {
     "comments": {
       "patterns": [
-        {
-          "name": "comment.line.double-dash.orion",
-          "match": "--.*$"
-        },
-        {
-          "name": "comment.documentation.orion",
-          "match": "---.*$"
-        },
-        {
-          "name": "invalid.illegal.comment.orion",
-          "match": "(//|#|;|%).*$"
-        }
-      ]
-    },
-    "keywords": {
-      "patterns": [
-        {
-          "name": "keyword.control.orion",
-          "match": "\\b(if|else|for|while|return|break|continue|match|case|default)\\b"
-        },
-        {
-          "name": "keyword.declaration.orion",
-          "match": "\\b(fn|let|const|var)\\b"
-        },
-        {
-          "name": "keyword.import.orion",
-          "match": "\\b(import|use|from)\\b"
-        },
-        {
-          "name": "keyword.other.orion",
-          "match": "\\b(main|async|await)\\b"
-        }
-      ]
-    },
-    "modules": {
-      "patterns": [
-        {
-          "name": "entity.name.module.orion",
-          "match": "(?<=\\b(use|import)\\s+)\\b[a-zA-Z_][a-zA-Z0-9_]*\\b"
-        }
-      ]
-    },
-    "types": {
-      "patterns": [
-        {
-          "name": "storage.type.primitive.orion",
-          "match": "\\b(int|float|string|bool|void|char|any)\\b"
-        },
-        {
-          "name": "storage.type.collection.orion",
-          "match": "\\b(list|map|array)\\b"
-        },
-        {
-          "name": "storage.type.special.orion",
-          "match": "\\b(object|number|auto)\\b"
-        }
-      ]
-    },
-    "constants": {
-      "patterns": [
-        {
-          "name": "constant.language.boolean.true.orion",
-          "match": "\\b(true|yes)\\b"
-        },
-        {
-          "name": "constant.language.boolean.false.orion", 
-          "match": "\\b(false|no)\\b"
-        },
-        {
-          "name": "constant.language.null.orion",
-          "match": "\\b(null|undefined)\\b"
-        }
+        { "name": "comment.line.orion", "match": "--.*$" }
       ]
     },
     "strings": {
@@ -101,21 +29,18 @@
           "end": "\"",
           "patterns": [
             {
+              "name": "meta.template.expression.orion",
+              "begin": "\\$\\{",
+              "beginCaptures": { "0": { "name": "punctuation.definition.template-expression.begin.orion" } },
+              "end": "\\}",
+              "endCaptures": { "0": { "name": "punctuation.definition.template-expression.end.orion" } },
+              "patterns": [{ "include": "#expressions" }]
+            },
+            {
               "name": "constant.character.escape.orion",
               "match": "\\\\(n|r|t|\\\\|\"|'|0|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4})"
             },
-            {
-              "name": "invalid.illegal.escape.orion",
-              "match": "\\\\."
-            },
-            {
-              "name": "variable.interpolation.orion",
-              "begin": "\\$\\{",
-              "end": "\\}",
-              "patterns": [
-                { "include": "#expressions" }
-              ]
-            }
+            { "name": "invalid.illegal.escape.orion", "match": "\\\\." }
           ]
         },
         {
@@ -127,172 +52,163 @@
               "name": "constant.character.escape.orion",
               "match": "\\\\(n|r|t|\\\\|\"|'|0)"
             },
-            {
-              "name": "invalid.illegal.escape.orion",
-              "match": "\\\\."
-            }
+            { "name": "invalid.illegal.escape.orion", "match": "\\\\." }
           ]
         }
       ]
     },
-    "numbers": {
+    "keywords": {
       "patterns": [
         {
-          "name": "constant.numeric.float.orion",
-          "match": "\\b\\d+\\.\\d+([eE][+-]?\\d+)?[fF]?\\b"
+          "name": "keyword.control.orion",
+          "match": "\\b(if|else|for|while|return|break|continue|match|in|attempt|handle)\\b"
         },
         {
-          "name": "constant.numeric.integer.decimal.orion",
-          "match": "\\b\\d+[lL]?\\b"
+          "name": "keyword.declaration.orion",
+          "match": "\\b(fn|const|shape|act|async|use)\\b"
         },
         {
-          "name": "constant.numeric.integer.hexadecimal.orion",
-          "match": "\\b0[xX][0-9a-fA-F]+[lL]?\\b"
+          "name": "keyword.statement.io.orion",
+          "match": "\\b(show|ask|read|write|append|spawn|await|serve|route)\\b"
         },
         {
-          "name": "constant.numeric.integer.binary.orion",
-          "match": "\\b0[bB][01]+[lL]?\\b"
+          "name": "keyword.statement.error.orion",
+          "match": "\\berror\\b"
         },
         {
-          "name": "constant.numeric.integer.octal.orion",
-          "match": "\\b0[oO][0-7]+[lL]?\\b"
+          "name": "keyword.statement.ai.orion",
+          "match": "\\b(think|learn|sense|adapt|embed|predict|train)\\b"
+        },
+        {
+          "name": "keyword.other.orion",
+          "match": "\\b(using|is|on_create|on_event|on_error|me|take|as|with|choices)\\b"
+        },
+        {
+          "name": "keyword.operator.word.orion",
+          "match": "\\b(and|or|not)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "storage.type.orion",
+          "match": "\\b(int|float|string|bool|list|dict|any|auto|void|number)\\b"
+        }
+      ]
+    },
+    "constants": {
+      "patterns": [
+        { "name": "constant.language.boolean.orion", "match": "\\b(yes|no|true|false)\\b" },
+        { "name": "constant.language.null.orion", "match": "\\b(null|undefined)\\b" }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        { "name": "constant.numeric.float.orion", "match": "\\b\\d+\\.\\d+([eE][+-]?\\d+)?\\b" },
+        { "name": "constant.numeric.hex.orion", "match": "\\b0[xX][0-9a-fA-F]+\\b" },
+        { "name": "constant.numeric.binary.orion", "match": "\\b0[bB][01]+\\b" },
+        { "name": "constant.numeric.octal.orion", "match": "\\b0[oO][0-7]+\\b" },
+        { "name": "constant.numeric.integer.orion", "match": "\\b\\d+\\b" }
+      ]
+    },
+    "shapes": {
+      "patterns": [
+        {
+          "match": "\\b(shape)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "keyword.declaration.orion" },
+            "2": { "name": "entity.name.type.orion" }
+          }
+        },
+        {
+          "match": "\\b(act)\\s+([a-zA-Z_][a-zA-Z0-9_]*)",
+          "captures": {
+            "1": { "name": "keyword.declaration.orion" },
+            "2": { "name": "entity.name.function.orion" }
+          }
+        },
+        {
+          "match": "\\b(on_create|on_event|on_error)\\s*(?=\\()",
+          "captures": {
+            "1": { "name": "keyword.other.constructor.orion" }
+          }
+        },
+        {
+          "match": "\\b([A-Z][a-zA-Z0-9_]*)\\s*(?=\\{|\\()",
+          "captures": {
+            "1": { "name": "entity.name.type.orion" }
+          }
         }
       ]
     },
     "functions": {
       "patterns": [
         {
-          "name": "meta.function.declaration.orion",
-          "begin": "\\b(fn)\\s+([a-zA-Z_][a-zA-Z0-9_]*)\\s*\\(",
+          "begin": "\\b(async\\s+)?(fn)\\s+([a-zA-Z_][a-zA-Z0-9_]*)\\s*\\(",
           "beginCaptures": {
             "1": { "name": "keyword.declaration.orion" },
-            "2": { "name": "entity.name.function.orion" }
+            "2": { "name": "keyword.declaration.orion" },
+            "3": { "name": "entity.name.function.orion" }
           },
           "end": "\\)",
-          "patterns": [
-            { "include": "#function-parameters" }
-          ]
+          "patterns": [{ "include": "#function-parameters" }]
         },
         {
-          "name": "support.function.builtin.io.orion",
-          "match": "\\b(print|input|show|read|write|append)\\b"
-        },
-        {
-          "name": "support.function.builtin.fs.orion",
-          "match": "\\b(load|pull|push|reveal|cwd|ls|walk|home|join|exists|is_file|is_dir|copy|move|delete|backup|autobackup|mkdir|clear_dir|rmdir|info|hash|space|clone_dir|snapshot|versioned_snapshot|safe_write|ensure)\\b"
-        },
-        {
-          "name": "support.function.builtin.json.orion",
-          "match": "\\b(absorb|emit|parse|forge|fuse|trace|haspath|shiftmap|filter_by|extract|replicate|purify|merge_deep|sort_keys|patch|validate|stream_absorb|encrypt|decrypt)\\b"
-        },
-        {
-          "name": "support.function.builtin.net.orion",
-          "match": "\\b(reach|transmit|stream|download|status|resolve|pulse|beacon|broadcast)\\b"
-        },
-        {
-          "name": "support.function.builtin.util.orion",
-          "match": "\\b(len|typeof|assert|futuristic_power)\\b"
-        },
-        {
-          "name": "support.function.builtin.async.orion",
-          "match": "\\b(read_async|write_async|stream_read|stream_hash)\\b"
-        }
-      ]
-    },
-    "function-calls": {
-      "patterns": [
-        {
-          "name": "meta.function-call.orion",
-          "match": "\\b([a-zA-Z_][a-zA-Z0-9_]*)\\s*(?=\\()",
-          "captures": {
-            "1": { "name": "entity.name.function.call.orion" }
-          }
+          "name": "support.function.builtin.orion",
+          "match": "\\b(len|str|type|int|float|bool|keys|values|range|list|abs|max|min|sum|round|floor|ceil|sqrt|pow|upper|lower|strip|reverse|input|assert)(?=\\s*\\()"
         }
       ]
     },
     "function-parameters": {
       "patterns": [
-        {
-          "name": "variable.parameter.orion",
-          "match": "\\b[a-zA-Z_][a-zA-Z0-9_]*\\b"
-        },
-        {
-          "match": ":",
-          "name": "punctuation.separator.type.orion"
-        },
-        { "include": "#types" }
+        { "include": "#types" },
+        { "include": "#constants" },
+        { "include": "#strings" },
+        { "include": "#numbers" },
+        { "name": "variable.parameter.orion", "match": "\\b[a-zA-Z_][a-zA-Z0-9_]*\\b" },
+        { "name": "punctuation.separator.type.orion", "match": ":" },
+        { "name": "keyword.operator.assignment.orion", "match": "=" }
       ]
     },
     "operators": {
       "patterns": [
-        {
-          "name": "keyword.operator.arithmetic.orion",
-          "match": "[\\+\\-\\*/%]"
-        },
-        {
-          "name": "keyword.operator.assignment.orion",
-          "match": "="
-        },
-        {
-          "name": "keyword.operator.assignment.compound.orion",
-          "match": "(\\+=|-=|\\*=|/=|%=)"
-        },
-        {
-          "name": "keyword.operator.comparison.orion",
-          "match": "(==|!=|<=|>=|<|>)"
-        },
-        {
-          "name": "keyword.operator.logical.orion",
-          "match": "(&&|\\|\\||!)"
-        },
-        {
-          "name": "keyword.operator.bitwise.orion",
-          "match": "(&|\\||\\^|~|<<|>>)"
-        },
-        {
-          "name": "keyword.operator.safe-navigation.orion",
-          "match": "\\?\\."
-        },
-        {
-          "name": "keyword.operator.arrow.orion",
-          "match": "->"
-        },
-        {
-          "name": "punctuation.separator.orion",
-          "match": "[,;]"
-        },
-        {
-          "name": "punctuation.section.brackets.orion",
-          "match": "[\\[\\]{}()]"
-        }
+        { "name": "keyword.operator.assignment.compound.orion", "match": "(\\*\\*=|\\+=|-=|\\*=|/=|%=)" },
+        { "name": "keyword.operator.power.orion",              "match": "\\*\\*" },
+        { "name": "keyword.operator.comparison.orion",         "match": "(==|!=|<=|>=|<|>)" },
+        { "name": "keyword.operator.logical.orion",            "match": "(&&|\\|\\||!(?!=))" },
+        { "name": "keyword.operator.pipe.orion",               "match": "\\|>" },
+        { "name": "keyword.operator.arrow.lambda.orion",       "match": "=>" },
+        { "name": "keyword.operator.arrow.return.orion",       "match": "->" },
+        { "name": "keyword.operator.null-safe.orion",          "match": "\\?\\." },
+        { "name": "keyword.operator.range.orion",              "match": "\\.\\.<|\\.\\.\\.|\\.\\." },
+        { "name": "keyword.operator.assignment.orion",         "match": "(?<![=!<>+\\-*/%&|])=(?!=)" },
+        { "name": "keyword.operator.arithmetic.orion",         "match": "[+\\-*/%]" },
+        { "name": "punctuation.separator.orion",               "match": "[,;]" },
+        { "name": "punctuation.section.orion",                 "match": "[\\[\\]{}()]" }
       ]
     },
-    "annotations": {
+    "function-calls": {
       "patterns": [
         {
-          "name": "entity.name.annotation.orion",
-          "match": "@[a-zA-Z_][a-zA-Z0-9_]*"
+          "match": "\\b([a-zA-Z_][a-zA-Z0-9_]*)\\s*(?=\\()",
+          "captures": { "1": { "name": "entity.name.function.call.orion" } }
         }
       ]
     },
     "variables": {
       "patterns": [
-        {
-          "name": "variable.other.constant.orion",
-          "match": "\\b[A-Z][A-Z0-9_]*\\b"
-        },
-        {
-          "name": "variable.other.orion",
-          "match": "\\b[a-zA-Z_][a-zA-Z0-9_]*\\b"
-        }
+        { "name": "variable.other.constant.orion", "match": "\\b[A-Z][A-Z0-9_]+\\b" },
+        { "name": "variable.other.orion",          "match": "\\b[a-zA-Z_][a-zA-Z0-9_]*\\b" }
       ]
     },
     "expressions": {
       "patterns": [
+        { "include": "#strings" },
         { "include": "#keywords" },
+        { "include": "#types" },
         { "include": "#constants" },
         { "include": "#numbers" },
-        { "include": "#strings" },
         { "include": "#operators" },
         { "include": "#function-calls" },
         { "include": "#variables" }

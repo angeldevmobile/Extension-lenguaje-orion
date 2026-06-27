@@ -1,4 +1,97 @@
 {
+  "shape basic": {
+    "prefix": "shape",
+    "body": [
+      "shape ${1:Nombre} {",
+      "    ${2:campo}: ${3:string} = ${4:\"\"}",
+      "",
+      "    on_create(${5:param}) {",
+      "        ${2:campo} = ${5:param}",
+      "    }",
+      "",
+      "    act ${6:metodo}() {",
+      "        $0",
+      "    }",
+      "}"
+    ],
+    "description": "Shape básico con on_create y un act"
+  },
+  "shape with using": {
+    "prefix": "shapeu",
+    "body": [
+      "shape ${1:Nombre} {",
+      "    using ${2:Base}",
+      "    ${3:campo}: ${4:string} = ${5:\"\"}",
+      "",
+      "    on_create(${6:params}) {",
+      "        $0",
+      "    }",
+      "}"
+    ],
+    "description": "Shape con composición using"
+  },
+  "shape fields only": {
+    "prefix": "shapef",
+    "body": [
+      "shape ${1:Nombre} {",
+      "    ${2:campo1}: ${3:string} = ${4:\"\"}",
+      "    ${5:campo2}: ${6:int}    = ${7:0}",
+      "}"
+    ],
+    "description": "Shape solo con campos (sin on_create)"
+  },
+  "act declaration": {
+    "prefix": "act",
+    "body": [
+      "act ${1:nombre}(${2:params}) {",
+      "    $0",
+      "}"
+    ],
+    "description": "Declaración de act (método de shape)"
+  },
+  "act with return": {
+    "prefix": "actr",
+    "body": [
+      "act ${1:nombre}(${2:params}) -> ${3:string} {",
+      "    return $0",
+      "}"
+    ],
+    "description": "Act con tipo de retorno"
+  },
+  "on_create block": {
+    "prefix": "oncreate",
+    "body": [
+      "on_create(${1:params}) {",
+      "    $0",
+      "}"
+    ],
+    "description": "Bloque on_create de un shape"
+  },
+  "is type check": {
+    "prefix": "is",
+    "body": [
+      "if ${1:variable} is ${2:Shape} {",
+      "    $0",
+      "}"
+    ],
+    "description": "Verificación de tipo con is"
+  },
+  "typed variable": {
+    "prefix": "tvar",
+    "body": [
+      "${1:nombre}: ${2:string} = ${3:\"\"}"
+    ],
+    "description": "Variable con type hint"
+  },
+  "typed function": {
+    "prefix": "fnt",
+    "body": [
+      "fn ${1:nombre}(${2:param}: ${3:int}) -> ${4:int} {",
+      "    return $0",
+      "}"
+    ],
+    "description": "Función con type hints"
+  },
   "main function": {
     "prefix": "main",
     "body": [
