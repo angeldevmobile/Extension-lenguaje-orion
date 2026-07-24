@@ -35,7 +35,7 @@ const documentSymbols             = new Map();
 // Timers de debounce por documento (no corremos --check-json en cada tecla)
 const _checkTimers = new Map();
 
-// ─── Compilador real → diagnósticos LSP ──────────────────────────────────────
+//   Compilador real → diagnósticos LSP              
 
 function scheduleCompilerCheck(uri, text) {
 	if (_checkTimers.has(uri)) clearTimeout(_checkTimers.get(uri));
@@ -72,7 +72,6 @@ function runCompilerCheck(uri, text) {
 
 		// Los diagnósticos del compilador son autoritativos: reemplazan los de regex
 		// para las mismas líneas. Conservamos diagnósticos de regex solo si el compilador
-		// no reportó nada en esa línea.
 		const compilerLines = new Set(compilerDiags.map(d => d.range.start.line));
 		const syntaxOnly = (documentDiagnostics.get(uri) || [])
 			.filter(d => !compilerLines.has(d.range.start.line));
@@ -81,7 +80,7 @@ function runCompilerCheck(uri, text) {
 	});
 }
 
-// ─── AST symbols via --symbols-json → documentSymbols autoritativo ───────────
+//   AST symbols via --symbols-json → documentSymbols autoritativo     
 
 const _symbolTimers = new Map();
 
@@ -104,8 +103,9 @@ function runSymbolsExtraction(uri, text) {
 		try { result = JSON.parse(stdout || ""); } catch { return; }
 		if (!result || !Array.isArray(result.symbols) || result.symbols.length === 0) return;
 
-		// Mantenemos los símbolos detectados por regex como base y sobreescribimos
-		// con los del AST (que tienen tipos y posiciones exactas).
+		// Los símbolos regex son la base; el AST APORTA (tipos y líneas exactas,
+		// docstrings) pero NO pisa lo que solo la pasada regex conoce: preview del
+		// valor, ctor/bases/defaults de shapes, mutable/used de variables.
 		const existing = documentSymbols.get(uri) || new Map();
 
 		for (const sym of result.symbols) {
@@ -113,6 +113,7 @@ function runSymbolsExtraction(uri, text) {
 			const kind = (sym.kind === "fn" || sym.kind === "async_fn") ? "function"
 			           : sym.kind === "shape" ? "shape"
 			           : "variable";
+			const prev = existing.get(sym.name) || {};
 
 			let signature = sym.name;
 			if (kind === "function") {
@@ -123,22 +124,35 @@ function runSymbolsExtraction(uri, text) {
 				signature = `${prefix}${sym.name}(${paramStr})`;
 				if (sym.ret) signature += ` -> ${sym.ret}`;
 			} else if (kind === "shape") {
-				signature = `shape ${sym.name}`;
+				// la regex puede haber enriquecido la firma con «using ...»
+				signature = prev.type === 'shape' && prev.signature ? prev.signature : `shape ${sym.name}`;
 			} else {
 				signature = sym.kind === "const" ? `const ${sym.name}` : `let ${sym.name}`;
 				if (sym.data_type) signature += `: ${sym.data_type}`;
 			}
 
+			// Normalizar fields/acts del AST al formato que consume el hover
+			// (fields: [{name, def}], acts: [string]) — solo si la regex no los tiene.
+			const astFields = (sym.fields || []).map(f => ({ name: f.name, def: f.type || '' }));
+			const astActs = (sym.acts || []).map(a => {
+				const ps = (a.params || []).map(p => p.type ? `${p.name}: ${p.type}` : p.name).join(', ');
+				return `act ${a.name}(${ps})${a.ret ? ' -> ' + a.ret : ''}`;
+			});
+
 			existing.set(sym.name, {
+				...prev,
 				name: sym.name,
 				type: kind,
 				signature,
-				returnType: sym.ret || undefined,
+				returnType: sym.ret || prev.returnType,
 				line: line0,
-				params: (sym.params || []).map(p => ({ name: p.name, type: p.type || "auto" })),
-				fields: sym.fields || undefined,
-				acts: sym.acts || undefined,
-				dataType: sym.data_type || undefined,
+				params: (sym.params && sym.params.length)
+					? sym.params.map(p => ({ name: p.name, type: p.type || "auto" }))
+					: (prev.params || []),
+				fields: (Array.isArray(prev.fields) && prev.fields.length) ? prev.fields : astFields,
+				acts: (Array.isArray(prev.acts) && prev.acts.length) ? prev.acts : astActs,
+				dataType: sym.data_type || prev.dataType,
+				documentation: sym.doc || prev.documentation,
 			});
 		}
 
@@ -181,15 +195,55 @@ function loadBuiltins() {
 	});
 }
 
-// Construye el markdown de hover de una entrada del registro (estilo Python/Pylance).
+//   Firmas estilo Pylance
+// Divide "a, b: int, {x?, y?}" por comas de nivel superior (respeta (){}[] y strings).
+function splitParams(s) {
+	const out = [];
+	let depth = 0, cur = '', inStr = false;
+	for (let i = 0; i < s.length; i++) {
+		const ch = s[i];
+		if (inStr) { cur += ch; if (ch === '"' && s[i - 1] !== '\\') inStr = false; continue; }
+		if (ch === '"') { inStr = true; cur += ch; continue; }
+		if ('([{'.includes(ch)) depth++;
+		else if (')]}'.includes(ch)) depth--;
+		if (ch === ',' && depth === 0) { out.push(cur); cur = ''; continue; }
+		cur += ch;
+	}
+	if (cur.trim()) out.push(cur);
+	return out;
+}
+
+// Firma larga → multilínea, un parámetro por línea (como el hover de Python):
+//   fn crear(
+//       titulo: string,
+//       filas: list
+//   ) -> dict
+function formatSignature(sig) {
+	const open = sig.indexOf('(');
+	const close = sig.lastIndexOf(')');
+	if (open < 0 || close < open) return sig;
+	const inner = sig.slice(open + 1, close);
+	const tail = sig.slice(close + 1);
+	// Firmas compuestas ("range(n) | range(ini, fin)") o con llamadas anidadas → tal cual
+	if (inner.includes('(') || tail.includes('(')) return sig;
+	const params = splitParams(inner);
+	if (params.length < 2) return sig;
+	if (params.length < 4 && sig.length <= 48) return sig;
+	return sig.slice(0, open) + '(\n'
+		+ params.map(p => '    ' + p.trim()).join(',\n')
+		+ '\n)' + tail;
+}
+
+// Construye el markdown de hover de una entrada del registro (estilo Python/Pylance):
+// la clase del símbolo va como prefijo dentro del bloque de código, p.ej.
+// (módulo gui) gui.field(placeholder, {id?, ...estilo})
 function renderBuiltinEntry(entry) {
-	let md = `\`\`\`orion\n${entry.signature}\n\`\`\`\n\n${entry.description}\n`;
-	if (entry.example) md += `\n**Ejemplo:**\n\`\`\`orion\n${entry.example}\n\`\`\`\n`;
 	const tag = entry.kind === 'keyword' ? 'palabra clave'
 		: entry.kind === 'builtin' ? 'función incorporada'
-		: entry.kind === 'method'  ? `método de \`${entry.owner}\``
-		: entry.owner ? `módulo \`${entry.owner}\`` : '';
-	if (tag) md += `\n*${tag}*`;
+		: entry.kind === 'method'  ? `método de ${entry.owner}`
+		: entry.owner ? `módulo ${entry.owner}` : '';
+	let md = `\`\`\`orion\n${tag ? `(${tag}) ` : ''}${formatSignature(entry.signature)}\n\`\`\`\n\n${entry.description}\n`;
+	if (entry.example) md += `\n**Ejemplo:**\n\`\`\`orion\n${entry.example}\n\`\`\`\n`;
 	return md;
 }
 
@@ -374,6 +428,31 @@ class OrionAnalyzer {
 		return m ? { name: m[1], type: m[2] || 'any' } : { name: raw.trim(), type: 'any' };
 	}
 
+	// Infiere el tipo de un literal en el lado derecho de una asignación.
+	// Devuelve null si no es un literal reconocible (expresión, llamada…).
+	_inferLiteralType(rhs) {
+		const s = (rhs || '').trim();
+		if (!s) return null;
+		if (/^-?\d+$/.test(s)) return 'int';
+		if (/^-?(?:\d+\.\d*|\.\d+)(?:e-?\d+)?$/i.test(s)) return 'float';
+		if (s.startsWith('"')) return 'string';
+		if (s === 'yes' || s === 'no') return 'bool';
+		if (s === 'null') return 'null';
+		if (s.startsWith('[')) return 'list';
+		if (s.startsWith('{')) return 'dict';
+		if (/^fn\s*\(/.test(s)) return 'fn';
+		const inst = s.match(/^([A-Z]\w*)\s*\(/); // Shape(...) → instancia
+		if (inst) return inst[1];
+		return null;
+	}
+
+	// Recorte del valor inicial para mostrarlo en el hover (una sola línea).
+	_previewValue(rhs) {
+		const s = (rhs || '').trim();
+		if (!s) return null;
+		return s.length > 40 ? s.slice(0, 37) + '…' : s;
+	}
+
 	detectDeclarations(lines) {
 		const RESERVED = new Set([
 			'if','else','elsif','while','for','in','return','break','continue',
@@ -385,10 +464,22 @@ class OrionAnalyzer {
 		]);
 
 		let currentShape = null; // rastrear shape activo para asociar acts
+		let depth = 0;           // profundidad de llaves (heurística sin strings)
 
 		lines.forEach((line, i) => {
 			const trimmed = line.trim();
 			if (!trimmed || trimmed.startsWith('--')) return;
+
+			// Profundidad ANTES de esta línea (para saber a qué nivel pertenece)
+			const depthBefore = depth;
+			const sinStrings = trimmed.replace(/"(?:[^"\\]|\\.)*"/g, '');
+			depth += (sinStrings.match(/\{/g) || []).length - (sinStrings.match(/\}/g) || []).length;
+			if (depth < 0) depth = 0;
+			if (currentShape && depth === 0 && depthBefore > 0) {
+				// se cerró el bloque del shape
+				const wasShapeLine = trimmed.startsWith('shape ');
+				if (!wasShapeLine) currentShape = null;
+			}
 
 			// fn [async] nombre(params) [-> tipo] {
 			const fnMatch = trimmed.match(/^(?:async\s+)?fn\s+(\w+)\s*\(([^)]*)\)(?:\s*->\s*(\w+))?\s*\{?/);
@@ -435,6 +526,11 @@ class OrionAnalyzer {
 					params: paramList,
 					parentShape: currentShape,
 				});
+				// El shape acumula sus métodos → hover del shape con carta completa
+				if (currentShape) {
+					const sh = this.symbols.get(currentShape);
+					if (sh && Array.isArray(sh.acts)) sh.acts.push(sigStr);
+				}
 				paramList.forEach(p => {
 					if (!RESERVED.has(p.name)) {
 						this.symbols.set(p.name, {
@@ -447,7 +543,7 @@ class OrionAnalyzer {
 				return;
 			}
 
-			// shape NombreShape [{ | using ...}]
+			// shape NombreShape {
 			const shapeMatch = trimmed.match(/^shape\s+([A-Za-z_][A-Za-z0-9_]*)/);
 			if (shapeMatch) {
 				currentShape = shapeMatch[1];
@@ -455,46 +551,62 @@ class OrionAnalyzer {
 					name: shapeMatch[1], type: 'shape',
 					signature: `shape ${shapeMatch[1]}`,
 					line: i,
-					documentation: `Shape definido en línea ${i + 1}`,
+					documentation: null,
 					params: [],
+					fields: [], acts: [], bases: [], ctor: null,
 				});
 				return;
 			}
 
-			// } al nivel raíz — podría cerrar un shape (heurística simple)
-			if (trimmed === '}') {
-				currentShape = null;
-				return;
+			// Dentro del cuerpo de un shape (nivel 1): using / campos / on_create
+			if (currentShape && depthBefore === 1) {
+				const sh = this.symbols.get(currentShape);
+				const um = trimmed.match(/^using\s+([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)/);
+				if (um && sh) {
+					sh.bases.push(...um[1].split(',').map(s => s.trim()));
+					sh.signature = `shape ${currentShape}  «using ${sh.bases.join(', ')}»`;
+					return;
+				}
+				const oc = trimmed.match(/^on_create\s*\(([^)]*)\)/);
+				if (oc && sh) { sh.ctor = oc[1].trim(); return; }
+				const fm = trimmed.match(/^([a-z_]\w*)\s*:\s*(.+)$/);
+				if (fm && sh && !RESERVED.has(fm[1])) {
+					sh.fields.push({ name: fm[1], def: fm[2].trim().slice(0, 30) });
+					return;
+				}
 			}
 
 			// const nombre [: tipo] = valor
-			const constMatch = trimmed.match(/^const\s+(\w+)\s*(?::\s*(\w+))?\s*=/);
+			const constMatch = trimmed.match(/^const\s+(\w+)\s*(?::\s*(\w+))?\s*=\s*(.*)$/);
 			if (constMatch) {
 				this.symbols.set(constMatch[1], {
 					name: constMatch[1], type: 'variable',
-					dataType: constMatch[2] || 'auto', keyword: 'const',
+					dataType: constMatch[2] || this._inferLiteralType(constMatch[3]) || 'auto',
+					keyword: 'const', preview: this._previewValue(constMatch[3]),
 					line: i, mutable: false, implicit: false, used: false,
 				});
 				return;
 			}
 
 			// nombre: tipo = valor  (typed assignment)
-			const typedMatch = trimmed.match(/^(\w+)\s*:\s*(\w+)\s*=/);
+			const typedMatch = trimmed.match(/^(\w+)\s*:\s*(\w+)\s*=\s*(.*)$/);
 			if (typedMatch && !RESERVED.has(typedMatch[1])) {
 				this.symbols.set(typedMatch[1], {
 					name: typedMatch[1], type: 'variable',
 					dataType: typedMatch[2], keyword: '',
+					preview: this._previewValue(typedMatch[3]),
 					line: i, mutable: true, implicit: false, used: false,
 				});
 				return;
 			}
 
 			// nombre = valor  (sin tipo, sin +=/-= ni ==)
-			const varMatch = trimmed.match(/^(\w+)\s*=(?![=>])/);
+			const varMatch = trimmed.match(/^(\w+)\s*=(?![=>])\s*(.*)$/);
 			if (varMatch && !RESERVED.has(varMatch[1]) && !this.symbols.has(varMatch[1])) {
 				this.symbols.set(varMatch[1], {
 					name: varMatch[1], type: 'variable',
-					dataType: 'auto', keyword: '',
+					dataType: this._inferLiteralType(varMatch[2]) || 'auto', keyword: '',
+					preview: this._previewValue(varMatch[2]),
 					line: i, mutable: true, implicit: true, used: false,
 				});
 			}
@@ -767,15 +879,31 @@ class OrionAnalyzer {
 		const lines = text.split(/\r?\n/);
 		const diagnostics = [];
 
+		// Pre-pase: enmascara TODO el contenido de strings (incluidos los que
+		// abarcan varias líneas: """…""", r"…" y "…" con saltos de línea) y los
+		// comentarios --, rastreando el estado entre líneas. Así los checks por
+		// línea no analizan SQL/HTML embebido ni cuentan llaves/comillas que
+		// viven dentro de un string. Un string abierto que nunca cierra queda en
+		// `unterminated` para reportarlo una sola vez.
+		const { maskedLines, unterminated } = this.maskStrings(lines);
+
 		// Stack para rastrear paréntesis/corchetes/llaves
 		const bracketStack = [];
 		const bracketMap = { "(": ")", "[": "]", "{": "}" };
 		const openBrackets = ["(", "[", "{"];
 		const closeBrackets = [")", "]", "}"];
 
-		lines.forEach((line, lineIndex) => {
+		lines.forEach((rawLine, lineIndex) => {
+			const line = maskedLines[lineIndex];
 			const trimmed = line.trim();
-			if (trimmed.startsWith("--") || !trimmed) return;
+			if (!trimmed) return;
+
+			// Línea "de completitud": igual que la enmascarada pero los strings y
+			// comentarios (que maskStrings borra con espacios) se ven como un
+			// token no-vacío. Los checks de "incompleto" la usan para no marcar
+			// `x = "texto"` ni expresiones que terminan en string como si les
+			// faltara el operando/valor (los strings SÍ son operandos válidos).
+			const completeLine = this.buildCompletenessLine(rawLine, line);
 
 			// 1. Verificar paréntesis/corchetes/llaves balanceados
 			this.checkBracketBalance(line, lineIndex, bracketStack, diagnostics);
@@ -784,7 +912,7 @@ class OrionAnalyzer {
 			this.checkUnclosedStrings(line, lineIndex, diagnostics);
 
 			// 3. Verificar declaraciones malformadas
-			this.checkMalformedDeclarations(line, lineIndex, diagnostics);
+			this.checkMalformedDeclarations(line, lineIndex, diagnostics, completeLine);
 
 			// 4. Verificar estructuras de control
 			this.checkControlStructures(line, lineIndex, lines, diagnostics);
@@ -793,7 +921,7 @@ class OrionAnalyzer {
 			this.checkFunctionSyntax(line, lineIndex, diagnostics);
 
 			// 6. Verificar operadores y expresiones
-			this.checkOperatorsAndExpressions(line, lineIndex, diagnostics);
+			this.checkOperatorsAndExpressions(line, lineIndex, diagnostics, completeLine);
 
 			// 7. Verificar palabras clave inválidas
 			this.checkInvalidKeywords(line, lineIndex, diagnostics);
@@ -813,7 +941,76 @@ class OrionAnalyzer {
 			});
 		});
 
+		// String abierto que no cerró antes del fin del documento (una sola vez).
+		if (unterminated) {
+			diagnostics.push({
+				severity: DiagnosticSeverity.Error,
+				range: {
+					start: { line: unterminated.line, character: unterminated.character },
+					end: { line: unterminated.line, character: (lines[unterminated.line] || "").length },
+				},
+				message: "String sin cerrar - falta la comilla de cierre",
+				code: "unclosed-string",
+				source: "orion-syntax",
+			});
+		}
+
 		return diagnostics;
+	}
+
+	// Enmascara el contenido de strings (de una o varias líneas) y comentarios,
+	// preservando la longitud de cada línea para no desplazar posiciones. Estados:
+	// code | dq ("…") | sq ('…') | triple ("""…""") | raw (r"…"). Devuelve las
+	// líneas enmascaradas y, si quedó un string abierto, dónde abrió.
+	maskStrings(lines) {
+		const maskedLines = [];
+		let state = "code";
+		let openPos = null;
+		const isIdent = (ch) => ch !== undefined && /[A-Za-z0-9_]/.test(ch);
+
+		for (let li = 0; li < lines.length; li++) {
+			const src = lines[li];
+			const out = src.split("");
+			let i = 0;
+			while (i < src.length) {
+				const c = src[i];
+				if (state === "code") {
+					if (c === "-" && src[i + 1] === "-") {
+						for (let j = i; j < src.length; j++) out[j] = " ";
+						break;
+					}
+					if (c === '"' && src[i + 1] === '"' && src[i + 2] === '"') {
+						state = "triple"; openPos = { line: li, character: i };
+						out[i] = out[i + 1] = out[i + 2] = " "; i += 3; continue;
+					}
+					if (c === "r" && src[i + 1] === '"' && !isIdent(src[i - 1])) {
+						state = "raw"; openPos = { line: li, character: i };
+						out[i] = out[i + 1] = " "; i += 2; continue;
+					}
+					if (c === '"') { state = "dq"; openPos = { line: li, character: i }; out[i] = " "; i++; continue; }
+					if (c === "'") { state = "sq"; openPos = { line: li, character: i }; out[i] = " "; i++; continue; }
+					i++; continue;
+				}
+				if (state === "dq" || state === "sq") {
+					const q = state === "dq" ? '"' : "'";
+					if (c === "\\") { out[i] = " "; if (i + 1 < src.length) out[i + 1] = " "; i += 2; continue; }
+					if (c === q) { out[i] = " "; state = "code"; i++; continue; }
+					out[i] = " "; i++; continue;
+				}
+				if (state === "triple") {
+					if (c === '"' && src[i + 1] === '"' && src[i + 2] === '"') {
+						out[i] = out[i + 1] = out[i + 2] = " "; state = "code"; i += 3; continue;
+					}
+					out[i] = " "; i++; continue;
+				}
+				if (state === "raw") {
+					if (c === '"') { out[i] = " "; state = "code"; i++; continue; }
+					out[i] = " "; i++; continue;
+				}
+			}
+			maskedLines.push(out.join(""));
+		}
+		return { maskedLines, unterminated: state !== "code" ? openPos : null };
 	}
 
 	// Verificar balance de paréntesis/corchetes/llaves
@@ -867,12 +1064,21 @@ class OrionAnalyzer {
 		}
 	}
 
-	// Verificar strings sin cerrar
+	// Verificar strings sin cerrar.
+	// Se ENMASCARAN (misma longitud, índices intactos) los strings completos de
+	// ambos tipos — con soporte de escapes \" \' \\ — y el comentario inline --,
+	// para que un apóstrofe dentro de "it's" o una comilla en un comentario no
+	// den falsos positivos.
 	checkUnclosedStrings(line, lineIndex, diagnostics) {
-		// Remove all complete double-quoted strings first, then check for remaining "
-		const lineWithoutDouble = line.replace(/"(?:[^"\\]|\\.)*"/g, '');
-		if (lineWithoutDouble.includes('"')) {
-			const startPos = line.indexOf('"');
+		const mask = (src, re) => src.replace(re, (m) => " ".repeat(m.length));
+		let masked = mask(line, /"(?:[^"\\]|\\.)*"/g);
+		masked = mask(masked, /'(?:[^'\\]|\\.)*'/g);
+		// comentario inline: lo que sigue a -- fuera de strings no se analiza
+		const commentIdx = masked.indexOf("--");
+		if (commentIdx !== -1) masked = masked.slice(0, commentIdx);
+
+		if (masked.includes('"')) {
+			const startPos = masked.indexOf('"');
 			diagnostics.push({
 				severity: DiagnosticSeverity.Error,
 				range: {
@@ -885,10 +1091,8 @@ class OrionAnalyzer {
 			});
 		}
 
-		// Remove all complete single-quoted strings first, then check for remaining '
-		const lineWithoutSingle = line.replace(/'(?:[^'\\]|\\.)*'/g, '');
-		if (lineWithoutSingle.includes("'")) {
-			const startPos = line.indexOf("'");
+		if (masked.includes("'")) {
+			const startPos = masked.indexOf("'");
 			diagnostics.push({
 				severity: DiagnosticSeverity.Error,
 				range: {
@@ -902,9 +1106,29 @@ class OrionAnalyzer {
 		}
 	}
 
+	// Construye la línea "de completitud": a partir de la línea enmascarada
+	// (strings y comentarios → espacios), restituye como un token no-vacío ("0")
+	// cada carácter que era string o comentario en el original. Así los checks de
+	// operador/asignación incompletos ven los strings como operandos presentes y
+	// no como huecos. Las líneas de solo-comentario ya se saltan antes (quedan
+	// vacías tras enmascarar), así que aquí solo llegan líneas con código real.
+	buildCompletenessLine(rawLine, maskedLine) {
+		let out = "";
+		for (let k = 0; k < rawLine.length; k++) {
+			const rc = rawLine[k];
+			const mc = maskedLine[k];
+			// Enmascarado (era string/comentario) y no un espacio real → token.
+			out += (mc === " " && rc !== " ") ? "0" : mc;
+		}
+		return out;
+	}
+
 	// Verificar declaraciones malformadas
-	checkMalformedDeclarations(line, lineIndex, diagnostics) {
+	checkMalformedDeclarations(line, lineIndex, diagnostics, completeLine) {
 		const trimmed = line.trim();
+		// Para "asignación incompleta" usamos la línea de completitud: `x = "y"`
+		// NO es incompleta (el string es el valor), pero enmascarado sería `x =`.
+		const trimmedComplete = (completeLine ?? line).trim();
 		if (this.syntaxPatterns.declarations.invalidFunction.test(trimmed)) {
 			diagnostics.push({
 				severity: DiagnosticSeverity.Error,
@@ -931,7 +1155,7 @@ class OrionAnalyzer {
 				source: "orion-syntax",
 			});
 		}
-		if (this.syntaxPatterns.declarations.invalidAssignment.test(trimmed)) {
+		if (this.syntaxPatterns.declarations.invalidAssignment.test(trimmedComplete)) {
 			diagnostics.push({
 				severity: DiagnosticSeverity.Error,
 				range: {
@@ -993,9 +1217,13 @@ class OrionAnalyzer {
 	}
 
 	// Verificar operadores y expresiones
-	checkOperatorsAndExpressions(line, lineIndex, diagnostics) {
+	checkOperatorsAndExpressions(line, lineIndex, diagnostics, completeLine) {
 		const trimmed = line.trim();
-		if (trimmed.match(/[+\-*\/=<>!&|]+$/)) {
+		// La línea de completitud evita el falso positivo de expresiones que
+		// terminan en un string (p.ej. `show a + " texto"`), donde el string
+		// enmascarado dejaría un operador colgante aparente.
+		const trimmedComplete = (completeLine ?? line).trim();
+		if (trimmedComplete.match(/[+\-*\/=<>!&|]+$/)) {
 			diagnostics.push({
 				severity: DiagnosticSeverity.Error,
 				range: {
@@ -1084,16 +1312,33 @@ class OrionAnalyzer {
 		return map[closeBracket] || "";
 	}
 
-	// Métodos para generar hover dinámico
+	// Métodos para generar hover dinámico (estilo Pylance: la clase del símbolo
+	// va como prefijo dentro del bloque de código — "(shape)", "(función)", …)
 	generateDynamicHover(symbol) {
-		let md = `**${symbol.name}**\n\n`;
+		let md = '';
 
 		if (symbol.type === 'shape') {
-			md += `\`\`\`orion\n${symbol.signature}\n\`\`\`\n`;
+			md += `\`\`\`orion\n(shape) ${symbol.signature}\n\`\`\`\n`;
 			if (symbol.documentation) md += `\n${symbol.documentation}\n`;
+			if (symbol.ctor) {
+				md += `\n**Constructor:** \`on_create(${symbol.ctor})\`\n`;
+			}
+			if (Array.isArray(symbol.fields) && symbol.fields.length > 0) {
+				md += `\n**Campos (${symbol.fields.length}):**\n`;
+				symbol.fields.forEach(f => { md += `- \`${f.name}${f.def ? ': ' + f.def : ''}\`\n`; });
+			}
+			if (Array.isArray(symbol.acts) && symbol.acts.length > 0) {
+				md += `\n**Métodos (${symbol.acts.length}):**\n`;
+				symbol.acts.forEach(a => { md += `- \`${a}\`\n`; });
+			}
+			if (Array.isArray(symbol.bases) && symbol.bases.length > 0) {
+				md += `\n**Compone (using):** ${symbol.bases.map(b => '`' + b + '`').join(', ')}\n`;
+			}
 			md += `\n Definido en línea ${symbol.line + 1}`;
 		} else if (symbol.type === 'function') {
-			md += `\`\`\`orion\n${symbol.signature}\n\`\`\`\n`;
+			const tag = symbol.parentShape ? `act de ${symbol.parentShape}`
+				: (symbol.signature || '').startsWith('act') ? 'act' : 'función';
+			md += `\`\`\`orion\n(${tag}) ${formatSignature(symbol.signature)}\n\`\`\`\n`;
 			if (symbol.documentation) md += `\n${symbol.documentation}\n`;
 			if (Array.isArray(symbol.params) && symbol.params.length > 0) {
 				md += `\n**Parámetros:**\n`;
@@ -1103,11 +1348,29 @@ class OrionAnalyzer {
 				md += `\n**Retorna:** \`${symbol.returnType}\`\n`;
 			}
 			md += `\n Definida en línea ${symbol.line + 1}`;
+		} else if (symbol.keyword === 'use') {
+			// Un import no es una variable: mismo trato que Pylance da a "(module) os".
+			md += `\`\`\`orion\n(módulo) ${symbol.name}\n\`\`\`\n`;
+			if (symbol.documentation) md += `\n${symbol.documentation}\n`;
+			if (knownModules.has(symbol.name)) {
+				const fns = [];
+				for (const e of builtinsByQualified.values()) {
+					if (e.owner === symbol.name && e.kind === 'module') fns.push(e.name);
+				}
+				if (fns.length > 0) {
+					const shown = fns.slice(0, 8).map(f => '`' + f + '`').join(', ');
+					md += `\n**Funciones (${fns.length}):** ${shown}${fns.length > 8 ? ', …' : ''}\n`;
+				}
+			}
+			md += `\n Importado en línea ${symbol.line + 1}`;
 		} else {
-			const kw = symbol.keyword === 'const' ? 'const' : symbol.keyword === 'param' ? '-- param' : '';
-			md += `\`\`\`orion\n${kw ? kw + ' ' : ''}${symbol.name}: ${symbol.dataType || 'auto'}\n\`\`\`\n`;
-			md += `Variable ${symbol.mutable ? 'mutable' : 'inmutable'}`;
-			if (symbol.implicit) md += ' (implícita)';
+			const tag = symbol.keyword === 'const' ? 'constante'
+				: symbol.keyword === 'param' ? 'parámetro' : 'variable';
+			const val = symbol.preview ? ` = ${symbol.preview}` : '';
+			md += `\`\`\`orion\n(${tag}) ${symbol.name}: ${symbol.dataType || 'auto'}${val}\n\`\`\`\n`;
+			if (symbol.documentation) md += `\n${symbol.documentation}\n`;
+			if (symbol.keyword !== 'const') md += `Variable ${symbol.mutable ? 'mutable' : 'inmutable'}`;
+			if (symbol.implicit) md += ' (tipo inferido)';
 			md += `\n\n Definida en línea ${symbol.line + 1}`;
 			if (!symbol.used) md += `\n\n  No utilizada`;
 		}
@@ -1441,7 +1704,7 @@ connection.onHover((params) => {
 	// 3. Fallbacks legacy (por si el binario no expuso --builtins-json)
 	if (BUILTIN_SIGNATURES[word]) {
 		const sig = BUILTIN_SIGNATURES[word];
-		return hoverMd(`**${word}**\n\n\`\`\`orion\n${word}(${sig.params.join(', ')}) → ${sig.ret}\n\`\`\`\n\n${sig.doc}`);
+		return hoverMd(`\`\`\`orion\n(función incorporada) ${formatSignature(`${word}(${sig.params.join(', ')}) → ${sig.ret}`)}\n\`\`\`\n\n${sig.doc}`);
 	}
 	if (docs[word]) {
 		return hoverMd(analyzer.generateBuiltinHover(word, docs[word]));
@@ -1849,7 +2112,7 @@ connection.languages.inlayHint.on((params) => {
 	return hints;
 });
 
-// ─── Formatter AST-based via orion --format ───────────────────────────────────
+//   Formatter AST-based via orion --format             
 
 connection.onDocumentFormatting((params) => {
 	return new Promise((resolve) => {

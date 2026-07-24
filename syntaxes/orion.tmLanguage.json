@@ -61,7 +61,7 @@
       "patterns": [
         {
           "name": "keyword.control.orion",
-          "match": "\\b(if|else|for|while|return|break|continue|match|in|attempt|handle)\\b"
+          "match": "\\b(if|else|for|while|return|break|continue|match|in|attempt|handle|with)\\b"
         },
         {
           "name": "keyword.declaration.orion",

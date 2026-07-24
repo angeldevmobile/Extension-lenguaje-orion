@@ -2,6 +2,29 @@
 
 All notable changes to the "orion-lang" extension will be documented in this file.
 
+## [0.7.7] - 2026-07-21
+
+### Changed
+- **Binario de Orion actualizado** al build con todo el stack de bases de datos: Postgres real (con TLS por `sslmode`), MySQL, pool de N conexiones (`db.pool`), carga masiva `db.copiar` (COPY ~478k filas/s) y streaming con RAM constante `db.copiar_archivo` (1M filas desde CSV con ~13 MB de RAM). Ejecutar `.orx` desde la extensión ya usa estas funciones.
+
+## [0.7.6] - 2026-07-21
+
+### Fixed
+- **Strings multilínea ya no dan falso positivo.** El chequeo de "string sin cerrar" era por línea y marcaba en rojo cualquier `"..."` que abarcara varias líneas (SQL, HTML, plantillas), aunque el runtime de Orion sí los acepta. Ahora un pre-pase (`maskStrings`) enmascara el contenido de strings —de una o varias líneas, incluidos `"""..."""` y `r"..."`— y de los comentarios, rastreando el estado entre líneas. Un string realmente sin cerrar se reporta una sola vez, en su posición de apertura.
+
+## [0.6.0] - 2026-07-12
+
+### Added
+- **Hover estilo Pylance.** La clase del símbolo va como prefijo dentro del bloque de código — `(función)`, `(shape)`, `(act de Punto)`, `(constante)`, `(variable)`, `(método de list)`, `(módulo gui)`, `(palabra clave)` — y las firmas largas se muestran multilínea, un parámetro por línea, como el hover de Python.
+- **Carta completa al hacer hover sobre un shape**: constructor `on_create(...)`, campos, métodos con firma y retorno, y composición `«using Base»` (la herencia real de Orion, declarada dentro del cuerpo).
+- **Preview e inferencia en variables**: `(variable) contador: int = 42` — tipo inferido del literal (int/float/string/bool/list/dict/fn/Instancia) y valor inicial recortado.
+- **Shape Diagram jerárquico**: las bases arriba y quien las compone debajo, con zoom (rueda), pan (arrastre) y toolbar.
+- **Route Explorer rediseñado**: detección del puerto (`serve en NNNN`), filtro en vivo, params `:id` resaltados, salto a línea, REST client con headers editables, copiar como `curl`, y respuesta estructurada (status con color, tiempo, headers colapsables, JSON embellecido).
+
+### Fixed
+- **Los símbolos del AST (`--symbols-json`) ya no pisan a los del análisis rápido**: antes, ~650 ms después de editar, el hover de shapes se rompía (`default undefined`, `[object Object]`) y las variables perdían el preview y el tipo inferido. Ahora ambas fuentes se combinan: el AST aporta líneas exactas, tipos y docstrings; el análisis rápido conserva constructor, `using`, defaults y preview.
+- Formato: `orion fmt --check` para CI y lint de indentación engañosa en `orion check` (binario incluido actualizado).
+
 ## [0.5.0] - 2026-06-27
 
 ### Added

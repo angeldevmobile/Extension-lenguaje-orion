@@ -202,104 +202,197 @@ function setupTestExplorer(context, getVmPath) {
 
 function parseRoutes(text) {
     const routes = [];
+    let port = null;
     const lines = text.split('\n');
     for (let i = 0; i < lines.length; i++) {
+        const p = lines[i].match(/serve\s+en\s+(\d+)/i);
+        if (p && !port) port = p[1];
         const m = lines[i].match(/route\s+"(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s+([^"]+)"/i);
         if (m) routes.push({ method: m[1].toUpperCase(), path: m[2].trim(), line: i + 1 });
     }
-    return routes;
+    return { routes, port };
 }
 
-function makeHttpRequest(method, url, body) {
+function makeHttpRequest(method, url, body, extraHeaders) {
     return new Promise((resolve, reject) => {
         let parsed;
         try { parsed = new URL(url); } catch { return reject(new Error(`URL inválida: ${url}`)); }
         const lib = parsed.protocol === 'https:' ? https : http;
+        const headers = Object.assign({}, extraHeaders || {});
+        if (body) {
+            if (!headers['Content-Type']) headers['Content-Type'] = 'application/json';
+            headers['Content-Length'] = Buffer.byteLength(body);
+        }
         const opts = {
             hostname: parsed.hostname,
             port: parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
             path: parsed.pathname + (parsed.search || ''),
-            method,
-            headers: body ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) } : {},
-            timeout: 5000,
+            method, headers, timeout: 8000,
         };
+        const t0 = Date.now();
         const req = lib.request(opts, res => {
             let data = '';
             res.on('data', d => { data += d; });
-            res.on('end', () => resolve(`HTTP ${res.statusCode} ${res.statusMessage}\n\n${data}`));
+            res.on('end', () => resolve({
+                status: res.statusCode, statusMessage: res.statusMessage,
+                headers: res.headers, body: data, ms: Date.now() - t0,
+            }));
         });
         req.on('error', reject);
-        req.on('timeout', () => { req.destroy(); reject(new Error('Timeout (5s)')); });
+        req.on('timeout', () => { req.destroy(); reject(new Error('Timeout (8s)')); });
         if (body) req.write(body);
         req.end();
     });
 }
 
-function buildRouteHtml(routes) {
-    const mc = { GET: '#28a745', POST: '#007bff', PUT: '#fd7e14', DELETE: '#dc3545', PATCH: '#6610f2', HEAD: '#6c757d', OPTIONS: '#17a2b8' };
-    const rows = routes.map(r => `
-        <div class="route" onclick="sel('${r.method}','${r.path.replace(/'/g, "\\'")}')">
+function buildRouteHtml(parsed) {
+    const { routes, port } = parsed;
+    const mc = { GET: '#28a745', POST: '#0a84ff', PUT: '#fd7e14', DELETE: '#dc3545', PATCH: '#6610f2', HEAD: '#6c757d', OPTIONS: '#17a2b8' };
+    const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    // Resalta los parámetros :id y wildcards *ruta del path
+    const prettyPath = p => esc(p)
+        .replace(/(:\w+)/g, '<span class="param">$1</span>')
+        .replace(/(\*\w+)/g, '<span class="param">$1</span>');
+
+    const rows = routes.map((r, idx) => `
+        <div class="route" data-path="${esc(r.path).toLowerCase()}" data-method="${r.method}"
+             onclick="sel(${idx})">
             <span class="badge" style="background:${mc[r.method] || '#888'}">${r.method}</span>
-            <code class="rpath">${r.path}</code>
-            <span class="ln">L${r.line}</span>
+            <code class="rpath">${prettyPath(r.path)}</code>
+            <span class="ln" onclick="event.stopPropagation();goLine(${r.line})" title="Ir a la línea">L${r.line}</span>
         </div>`).join('');
 
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:var(--vscode-font-family);background:var(--vscode-editor-background);color:var(--vscode-editor-foreground);padding:12px;font-size:13px}
-h2{margin-bottom:12px;font-size:14px;opacity:.75}
-.route{display:flex;align-items:center;gap:8px;padding:7px 10px;margin:3px 0;border-radius:5px;cursor:pointer;border:1px solid transparent}
+body{font-family:var(--vscode-font-family);background:var(--vscode-editor-background);color:var(--vscode-editor-foreground);padding:14px;font-size:13px}
+.head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.head h2{font-size:14px;opacity:.85;flex:1}
+.port{font-size:10px;padding:2px 8px;border-radius:10px;background:var(--vscode-badge-background);color:var(--vscode-badge-foreground)}
+#filter{width:100%;margin-bottom:10px;background:var(--vscode-input-background);color:var(--vscode-input-foreground);border:1px solid var(--vscode-input-border);padding:6px 10px;border-radius:5px;font-size:12px}
+.route{display:flex;align-items:center;gap:8px;padding:7px 10px;margin:3px 0;border-radius:6px;cursor:pointer;border:1px solid transparent}
 .route:hover{background:var(--vscode-list-hoverBackground);border-color:var(--vscode-focusBorder)}
-.badge{padding:2px 7px;border-radius:3px;font-size:10px;font-weight:700;color:#fff;min-width:55px;text-align:center;flex-shrink:0}
-.rpath{flex:1;font-size:12px;font-family:monospace}.ln{font-size:10px;color:var(--vscode-descriptionForeground);flex-shrink:0}
-.rest{margin-top:16px;padding-top:12px;border-top:1px solid var(--vscode-panel-border)}
-.rest h3{font-size:13px;margin-bottom:10px;opacity:.75}
+.route.active{background:var(--vscode-list-activeSelectionBackground);border-color:var(--vscode-focusBorder)}
+.badge{padding:2px 7px;border-radius:4px;font-size:10px;font-weight:700;color:#fff;min-width:58px;text-align:center;flex-shrink:0;letter-spacing:.5px}
+.rpath{flex:1;font-size:12px;font-family:var(--vscode-editor-font-family,monospace)}
+.param{color:var(--vscode-symbolIcon-variableForeground,#e5c07b);font-weight:600}
+.ln{font-size:10px;color:var(--vscode-descriptionForeground);flex-shrink:0;padding:2px 6px;border-radius:3px}
+.ln:hover{background:var(--vscode-badge-background);color:var(--vscode-badge-foreground)}
+.rest{margin-top:16px;padding-top:14px;border-top:1px solid var(--vscode-panel-border)}
+.rest h3{font-size:12px;margin-bottom:10px;opacity:.7;text-transform:uppercase;letter-spacing:1px}
 .row{display:flex;align-items:center;gap:6px;margin-bottom:8px}
-#sel-method{font-size:11px;font-weight:700;padding:4px 8px;background:var(--vscode-badge-background);color:var(--vscode-badge-foreground);border-radius:3px;min-width:55px;text-align:center}
-input,textarea{background:var(--vscode-input-background);color:var(--vscode-input-foreground);border:1px solid var(--vscode-input-border);padding:5px 8px;border-radius:3px;font-family:monospace;font-size:12px}
+#sel-method{font-size:11px;font-weight:700;padding:5px 8px;border-radius:4px;min-width:58px;text-align:center;color:#fff;background:#28a745}
+input,textarea{background:var(--vscode-input-background);color:var(--vscode-input-foreground);border:1px solid var(--vscode-input-border);padding:6px 9px;border-radius:5px;font-family:var(--vscode-editor-font-family,monospace);font-size:12px}
 #url-inp{flex:1}
-button{padding:5px 14px;background:var(--vscode-button-background);color:var(--vscode-button-foreground);border:none;border-radius:3px;cursor:pointer;font-size:12px}
+button{padding:6px 14px;background:var(--vscode-button-background);color:var(--vscode-button-foreground);border:none;border-radius:5px;cursor:pointer;font-size:12px}
 button:hover{background:var(--vscode-button-hoverBackground)}
-textarea{width:100%;height:70px;resize:vertical}
-#resp{margin-top:10px;padding:10px;background:var(--vscode-textBlockQuote-background);border-radius:4px;font-family:monospace;font-size:11px;white-space:pre-wrap;max-height:220px;overflow:auto;display:none;border-left:3px solid var(--vscode-textBlockQuote-border)}
-.empty{opacity:.4;margin-top:16px;font-size:12px}
+button.sec{background:var(--vscode-button-secondaryBackground,#3a3d41);color:var(--vscode-button-secondaryForeground,#ccc)}
+textarea{width:100%;height:64px;resize:vertical}
+.lbl{font-size:10px;opacity:.6;margin:6px 0 3px;text-transform:uppercase;letter-spacing:.5px}
+#resp-box{margin-top:12px;display:none;border:1px solid var(--vscode-panel-border);border-radius:6px;overflow:hidden}
+#resp-status{display:flex;align-items:center;gap:10px;padding:7px 10px;font-size:12px;font-weight:600;background:var(--vscode-editorWidget-background)}
+#resp-code{padding:1px 8px;border-radius:4px;color:#fff;font-size:11px}
+#resp-ms{font-size:10px;opacity:.6;font-weight:400}
+#resp-headers{font-size:10px;padding:6px 10px;border-top:1px solid var(--vscode-panel-border);color:var(--vscode-descriptionForeground);white-space:pre-wrap;display:none;font-family:monospace}
+#resp-body{padding:10px;font-family:var(--vscode-editor-font-family,monospace);font-size:11px;white-space:pre-wrap;max-height:260px;overflow:auto;border-top:1px solid var(--vscode-panel-border)}
+.toggler{cursor:pointer;font-size:10px;opacity:.6;margin-left:auto}
+.toggler:hover{opacity:1}
+.empty{opacity:.45;margin-top:14px;font-size:12px}
 </style></head><body>
-<h2>HTTP Routes — ${routes.length} encontradas</h2>
-${rows || '<p class="empty">No se encontraron rutas serve { route ... } en el archivo actual.</p>'}
+<div class="head">
+  <h2>⚡ Rutas HTTP — ${routes.length}</h2>
+  ${port ? `<span class="port">serve en :${port}</span>` : ''}
+</div>
+<input id="filter" type="text" placeholder="Filtrar rutas…  (path o método)" oninput="filtra(this.value)">
+<div id="routes">${rows || '<p class="empty">No hay rutas <code>serve { route "GET /..." }</code> en este archivo.</p>'}</div>
 <div class="rest">
-  <h3>Mini REST Client</h3>
+  <h3>REST Client</h3>
   <div class="row">
     <span id="sel-method">GET</span>
-    <input id="url-inp" type="text" value="http://localhost:8080">
-    <button onclick="send()">Enviar</button>
+    <input id="url-inp" type="text" value="http://localhost:${port || 8080}">
+    <button onclick="send()">Enviar ▶</button>
+    <button class="sec" onclick="copyCurl()" title="Copiar como curl">curl</button>
   </div>
-  <div id="body-wrap" style="display:none;margin-bottom:8px">
-    <textarea id="body-inp" placeholder='{"key": "value"}'></textarea>
+  <div class="lbl">Headers (uno por línea, "Clave: Valor")</div>
+  <textarea id="hdr-inp" style="height:36px" placeholder="Authorization: Bearer …"></textarea>
+  <div id="body-wrap" style="display:none">
+    <div class="lbl">Body (JSON)</div>
+    <textarea id="body-inp" placeholder='{"clave": "valor"}'></textarea>
   </div>
-  <pre id="resp"></pre>
+  <div id="resp-box">
+    <div id="resp-status">
+      <span id="resp-code">—</span><span id="resp-txt"></span><span id="resp-ms"></span>
+      <span class="toggler" onclick="tgl()">headers ▾</span>
+    </div>
+    <div id="resp-headers"></div>
+    <pre id="resp-body"></pre>
+  </div>
 </div>
 <script>
 const vscode = acquireVsCodeApi();
+const ROUTES = ${JSON.stringify(routes)};
+const MC = ${JSON.stringify(mc)};
 let curMethod = 'GET';
-function sel(method, rpath) {
-  curMethod = method;
-  document.getElementById('sel-method').textContent = method;
-  const base = document.getElementById('url-inp').value.replace(/\\/+$/, '').split('/').slice(0,3).join('/');
-  document.getElementById('url-inp').value = base + rpath;
-  document.getElementById('body-wrap').style.display = ['POST','PUT','PATCH'].includes(method) ? 'block' : 'none';
-  document.getElementById('resp').style.display = 'none';
+const $ = id => document.getElementById(id);
+function filtra(q) {
+  q = q.toLowerCase();
+  document.querySelectorAll('.route').forEach(el => {
+    const hit = el.dataset.path.includes(q) || el.dataset.method.toLowerCase().includes(q);
+    el.style.display = hit ? 'flex' : 'none';
+  });
+}
+function sel(idx) {
+  const r = ROUTES[idx];
+  curMethod = r.method;
+  $('sel-method').textContent = r.method;
+  $('sel-method').style.background = MC[r.method] || '#888';
+  const base = $('url-inp').value.replace(/\\/+$/, '').split('/').slice(0,3).join('/');
+  $('url-inp').value = base + r.path;
+  $('body-wrap').style.display = ['POST','PUT','PATCH'].includes(r.method) ? 'block' : 'none';
+  $('resp-box').style.display = 'none';
+  document.querySelectorAll('.route').forEach((el,i) => el.classList.toggle('active', i === idx));
+}
+function goLine(line) { vscode.postMessage({ type: 'goToLine', line: line - 1 }); }
+function parseHdrs() {
+  const out = {};
+  $('hdr-inp').value.split('\\n').forEach(l => {
+    const i = l.indexOf(':');
+    if (i > 0) out[l.slice(0,i).trim()] = l.slice(i+1).trim();
+  });
+  return out;
 }
 function send() {
-  const url = document.getElementById('url-inp').value;
-  const body = document.getElementById('body-inp').value;
-  vscode.postMessage({type:'sendRequest', method:curMethod, url, body});
-  document.getElementById('resp').style.display = 'block';
-  document.getElementById('resp').textContent = 'Enviando...';
+  vscode.postMessage({ type:'sendRequest', method:curMethod, url:$('url-inp').value,
+    body:$('body-inp').value, headers:parseHdrs() });
+  $('resp-box').style.display = 'block';
+  $('resp-code').textContent = '…'; $('resp-code').style.background = '#888';
+  $('resp-txt').textContent = 'enviando'; $('resp-ms').textContent = '';
+  $('resp-body').textContent = ''; $('resp-headers').style.display = 'none';
+}
+function copyCurl() {
+  let c = 'curl -X ' + curMethod + " '" + $('url-inp').value + "'";
+  Object.entries(parseHdrs()).forEach(([k,v]) => { c += " -H '" + k + ": " + v + "'"; });
+  const b = $('body-inp').value.trim();
+  if (b && ['POST','PUT','PATCH'].includes(curMethod)) c += " -H 'Content-Type: application/json' -d '" + b.replace(/'/g,"'\\\\''") + "'";
+  navigator.clipboard.writeText(c);
+  vscode.postMessage({ type:'toast', text:'curl copiado al portapapeles' });
+}
+function tgl() {
+  const h = $('resp-headers');
+  h.style.display = h.style.display === 'block' ? 'none' : 'block';
 }
 window.addEventListener('message', e => {
-  if (e.data.type === 'response') {
-    document.getElementById('resp').style.display = 'block';
-    document.getElementById('resp').textContent = e.data.content;
+  const d = e.data;
+  if (d.type === 'response') {
+    $('resp-box').style.display = 'block';
+    const s = d.status || 0;
+    $('resp-code').textContent = s || 'ERR';
+    $('resp-code').style.background = s >= 500 ? '#dc3545' : s >= 400 ? '#fd7e14' : s >= 300 ? '#6c757d' : s >= 200 ? '#28a745' : '#dc3545';
+    $('resp-txt').textContent = d.statusMessage || d.error || '';
+    $('resp-ms').textContent = d.ms != null ? d.ms + ' ms' : '';
+    $('resp-headers').textContent = d.headers ? Object.entries(d.headers).map(([k,v]) => k + ': ' + v).join('\\n') : '';
+    let body = d.body || '';
+    try { body = JSON.stringify(JSON.parse(body), null, 2); } catch {}
+    $('resp-body').textContent = body || (d.error ? '(' + d.error + ')' : '(sin cuerpo)');
   }
 });
 </script>
@@ -308,19 +401,28 @@ window.addEventListener('message', e => {
 
 function showRouteExplorer(context) {
     const editor = vscode.window.activeTextEditor;
-    const routes = parseRoutes(editor?.document?.getText() || '');
+    const doc = editor?.document;
     const panel = vscode.window.createWebviewPanel(
         'orionRoutes', 'Orion Routes', vscode.ViewColumn.Beside,
         { enableScripts: true, retainContextWhenHidden: true });
-    panel.webview.html = buildRouteHtml(routes);
+    panel.webview.html = buildRouteHtml(parseRoutes(doc?.getText() || ''));
 
     panel.webview.onDidReceiveMessage(async msg => {
+        if (msg.type === 'goToLine' && doc) {
+            vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One, preview: false }).then(ed => {
+                const pos = new vscode.Position(msg.line, 0);
+                ed.selection = new vscode.Selection(pos, pos);
+                ed.revealRange(new vscode.Range(pos, pos), vscode.TextEditorRevealType.InCenter);
+            });
+            return;
+        }
+        if (msg.type === 'toast') { vscode.window.setStatusBarMessage(msg.text, 3000); return; }
         if (msg.type !== 'sendRequest') return;
         try {
-            const result = await makeHttpRequest(msg.method, msg.url, msg.body || null);
-            panel.webview.postMessage({ type: 'response', content: result });
+            const r = await makeHttpRequest(msg.method, msg.url, msg.body || null, msg.headers);
+            panel.webview.postMessage({ type: 'response', ...r });
         } catch (e) {
-            panel.webview.postMessage({ type: 'response', content: `Error: ${e.message}` });
+            panel.webview.postMessage({ type: 'response', error: e.message, status: 0 });
         }
     }, null, context.subscriptions);
 
@@ -337,176 +439,247 @@ function showRouteExplorer(context) {
 function parseShapes(text) {
     const shapes = {};
     const lines = text.split(/\r?\n/);
-    const BLOCK_KW = new Set(['fn','act','if','else','elsif','while','for','match','attempt','handle','using']);
+    const BLOCK_KW = new Set(['fn','act','if','else','elsif','while','for','match','attempt','handle','using','on_create','on_event','on_error']);
     let i = 0;
     while (i < lines.length) {
-        const m = lines[i].match(/^shape\s+([A-Za-z_]\w*)\s*(?:using\s+\[([^\]]*)\])?/);
-        if (m) {
-            const name = m[1];
-            const bases = m[2] ? m[2].split(',').map(s => s.trim()).filter(Boolean) : [];
-            const defLine = i;
-            const fields = [], acts = [];
-            let depth = 0, started = false, j = i;
-            while (j < lines.length) {
-                const t = lines[j].trim();
-                depth += (t.match(/\{/g) || []).length - (t.match(/\}/g) || []).length;
-                if (!started && t.includes('{')) { started = true; if (depth <= 0) { j++; break; } j++; continue; }
-                if (!started) { j++; continue; }
-                if (depth <= 0) { j++; break; }
-                if (depth === 1) {
-                    // field: "name: value"
+        const m = lines[i].match(/^shape\s+([A-Za-z_]\w*)/);
+        if (!m) { i++; continue; }
+        const name = m[1];
+        const defLine = i;
+        const bases = [], fields = [], acts = [];
+        let ctor = null;
+        let depth = 0, started = false, j = i;
+        while (j < lines.length) {
+            const t = lines[j].trim();
+            // llaves fuera de strings (heurística): no contar { } de "..."
+            const sinStr = t.replace(/"(?:[^"\\]|\\.)*"/g, '');
+            const depthBefore = depth;
+            depth += (sinStr.match(/\{/g) || []).length - (sinStr.match(/\}/g) || []).length;
+            if (!started) {
+                if (sinStr.includes('{')) started = true;
+                j++;
+                if (started && depth <= 0) break;
+                continue;
+            }
+            if (depthBefore === 1) {
+                // herencia real de Orion: `using Base` DENTRO del cuerpo
+                const um = t.match(/^using\s+([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)/);
+                if (um) bases.push(...um[1].split(',').map(s => s.trim()));
+                const oc = t.match(/^on_create\s*\(([^)]*)\)/);
+                if (oc) ctor = oc[1].trim();
+                const am = t.match(/^act\s+(\w+)\s*\(([^)]*)\)(?:\s*->\s*(\w+))?/);
+                if (am) {
+                    acts.push({ name: am[1], params: am[2].trim(), ret: am[3] || '' });
+                } else {
                     const fm = t.match(/^([a-z_]\w*)\s*:\s*(.+)$/);
                     if (fm && !BLOCK_KW.has(fm[1])) {
-                        fields.push(`${fm[1]}: ${fm[2].trim().slice(0, 20)}`);
+                        fields.push({ name: fm[1], def: fm[2].trim().slice(0, 16) });
                     }
-                    // method: "act name(params)"
-                    const am = t.match(/^act\s+(\w+)\s*\(([^)]*)\)/);
-                    if (am) acts.push(`${am[1]}(${am[2]})`);
                 }
-                j++;
             }
-            shapes[name] = { name, bases, defLine, fields, acts };
-            i = j;
-        } else {
-            i++;
+            if (depth <= 0) { j++; break; }
+            j++;
         }
+        shapes[name] = { name, bases, defLine, fields, acts, ctor };
+        i = j;
     }
     return shapes;
 }
 
 function buildShapeHtml(shapes) {
     const list = Object.values(shapes);
+    const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     if (list.length === 0) {
-        return `<!DOCTYPE html><html><body style="background:#0d1117;color:#555;padding:32px;font-family:monospace;font-size:13px">
+        return `<!DOCTYPE html><html><body style="background:#0b1120;color:#556;padding:32px;font-family:monospace;font-size:13px">
             <div style="border:1px dashed #2d4a6a;padding:24px;border-radius:8px;text-align:center">
             No se encontraron shapes en este archivo.</div></body></html>`;
     }
 
-    const HEADER_H = 38;
+    const HEADER_H = 40;
     const ROW_H   = 18;
-    const PAD_V   = 10;
-    const NW      = 210;
-    const GX      = 260;
+    const PAD_V   = 12;
+    const NW      = 230;
+    const GX      = 280;
+    const GY      = 70;
 
-    // Compute card height per shape
+    // Altura de cada carta (ctor cuenta como fila)
     list.forEach(s => {
-        const seps = (s.fields.length > 0 ? 1 : 0) + (s.acts.length > 0 ? 1 : 0);
-        s._h = HEADER_H + seps * 10 + (s.fields.length + s.acts.length) * ROW_H + PAD_V;
-        if (s._h < 56) s._h = 56;
+        const nRows = s.fields.length + s.acts.length + (s.ctor ? 1 : 0);
+        const seps = (s.fields.length || s.ctor ? 1 : 0) + (s.acts.length ? 1 : 0);
+        s._h = Math.max(HEADER_H + seps * 8 + nRows * ROW_H + PAD_V, 58);
     });
 
-    const cols = Math.max(1, Math.min(4, Math.ceil(Math.sqrt(list.length + 1))));
+    // Layout JERÁRQUICO: las bases arriba, quien las usa debajo.
+    // nivel(s) = 0 si no usa nada (o su base no está en el archivo);
+    // nivel(s) = max(nivel(base)) + 1 si compone otras shapes.
+    const byName = Object.fromEntries(list.map(s => [s.name, s]));
+    const nivel = {};
+    const calcNivel = (s, vistos = new Set()) => {
+        if (nivel[s.name] != null) return nivel[s.name];
+        if (vistos.has(s.name)) return 0; // ciclo defensivo
+        vistos.add(s.name);
+        const padres = s.bases.filter(b => byName[b]);
+        nivel[s.name] = padres.length === 0 ? 0
+            : Math.max(...padres.map(b => calcNivel(byName[b], vistos))) + 1;
+        return nivel[s.name];
+    };
+    list.forEach(s => calcNivel(s));
 
-    // Row heights = tallest card in each row + gap
-    const rowCount = Math.ceil(list.length / cols);
-    const rowH = [];
-    for (let r = 0; r < rowCount; r++) {
-        rowH[r] = Math.max(...list.slice(r * cols, (r + 1) * cols).map(s => s._h)) + 48;
-    }
+    const porNivel = {};
+    list.forEach(s => { (porNivel[nivel[s.name]] ||= []).push(s); });
+    const niveles = Object.keys(porNivel).map(Number).sort((a, b) => a - b);
 
-    // Positions
     const pos = {};
-    list.forEach((s, i) => {
-        const row = Math.floor(i / cols);
-        const col = i % cols;
-        pos[s.name] = {
-            x: 24 + col * GX,
-            y: 24 + rowH.slice(0, row).reduce((a, b) => a + b, 0)
-        };
-    });
+    let yCursor = 24;
+    let svgW = 0;
+    for (const lv of niveles) {
+        const fila = porNivel[lv];
+        const maxH = Math.max(...fila.map(s => s._h));
+        fila.forEach((s, c) => { pos[s.name] = { x: 24 + c * GX, y: yCursor }; });
+        svgW = Math.max(svgW, 24 + fila.length * GX);
+        yCursor += maxH + GY;
+    }
+    const svgH = yCursor - GY + 40; // yCursor ya incluye la última fila
 
-    const svgW = cols * GX + 48;
-    const svgH = rowH.reduce((a, b) => a + b, 0) + 48;
-
-    // Inheritance edges
+    // Flechas de composición: del hijo (borde superior) a la base (borde inferior)
     const edges = list.flatMap(s =>
         s.bases.filter(b => pos[b]).map(b => {
             const f = pos[s.name], t = pos[b];
             const x1 = f.x + NW / 2, y1 = f.y;
-            const x2 = t.x + NW / 2, y2 = t.y + list.find(x => x.name === b)._h;
+            const x2 = t.x + NW / 2, y2 = t.y + byName[b]._h;
             const cy = (y1 + y2) / 2;
-            return `<g>
+            return `<g class="edge">
               <path d="M${x1},${y1} C${x1},${cy} ${x2},${cy} ${x2},${y2}"
-                fill="none" stroke="#4fc3f7" stroke-width="1.5" stroke-dasharray="5,3" marker-start="url(#tri)"/>
-              <text x="${(x1+x2)/2 + 6}" y="${cy - 4}" fill="#4fc3f799" font-size="9" font-style="italic">using</text>
+                fill="none" stroke="#4fc3f7" stroke-width="1.6" stroke-dasharray="6,4" marker-end="url(#tri)"/>
+              <text x="${(x1 + x2) / 2 + 8}" y="${cy - 5}" fill="#4fc3f7aa" font-size="9" font-style="italic">using</text>
             </g>`;
         })
     ).join('');
 
-    // UML nodes
+    // Cartas UML
     const nodes = list.map(s => {
         const { x, y } = pos[s.name];
         const h = s._h;
-        let inner = [];
+        const inner = [];
         let cy = HEADER_H;
 
-        if (s.fields.length > 0) {
-            inner.push(`<line x1="${x+1}" y1="${y+cy}" x2="${x+NW-1}" y2="${y+cy}" stroke="#1e3a55" stroke-width="1"/>`);
-            cy += 6;
-            for (const f of s.fields) {
-                inner.push(`<text x="${x+12}" y="${y+cy+12}" fill="#90caf9" font-size="10">◦ ${f}</text>`);
+        if (s.ctor || s.fields.length > 0) {
+            inner.push(`<line x1="${x + 1}" y1="${y + cy}" x2="${x + NW - 1}" y2="${y + cy}" stroke="#1e3a55"/>`);
+            cy += 5;
+            if (s.ctor != null) {
+                inner.push(`<text x="${x + 12}" y="${y + cy + 12}" fill="#ffcc80" font-size="10">⚙ on_create(${esc(s.ctor.slice(0, 24))})</text>`);
                 cy += ROW_H;
             }
-            cy += 2;
+            for (const f of s.fields) {
+                inner.push(`<text x="${x + 12}" y="${y + cy + 12}" font-size="10">` +
+                    `<tspan fill="#90caf9">◦ ${esc(f.name)}</tspan>` +
+                    `<tspan fill="#5a7a9a"> = ${esc(f.def)}</tspan></text>`);
+                cy += ROW_H;
+            }
+            cy += 3;
         }
 
         if (s.acts.length > 0) {
-            inner.push(`<line x1="${x+1}" y1="${y+cy}" x2="${x+NW-1}" y2="${y+cy}" stroke="#1e3a55" stroke-width="1"/>`);
-            cy += 6;
+            inner.push(`<line x1="${x + 1}" y1="${y + cy}" x2="${x + NW - 1}" y2="${y + cy}" stroke="#1e3a55"/>`);
+            cy += 5;
             for (const a of s.acts) {
-                inner.push(`<text x="${x+12}" y="${y+cy+12}" fill="#a5d6a7" font-size="10">⬡ ${a}</text>`);
+                const ret = a.ret ? ` → ${a.ret}` : '';
+                inner.push(`<text x="${x + 12}" y="${y + cy + 12}" font-size="10">` +
+                    `<tspan fill="#a5d6a7">⬡ ${esc(a.name)}(${esc(a.params.slice(0, 20))})</tspan>` +
+                    `<tspan fill="#6a9a6a">${esc(ret)}</tspan></text>`);
                 cy += ROW_H;
             }
         }
 
-        if (s.fields.length === 0 && s.acts.length === 0) {
-            inner.push(`<text x="${x+NW/2}" y="${y+HEADER_H+18}" text-anchor="middle" fill="#2d5a8a" font-size="10" font-style="italic">(sin campos)</text>`);
+        if (!s.ctor && s.fields.length === 0 && s.acts.length === 0) {
+            inner.push(`<text x="${x + NW / 2}" y="${y + HEADER_H + 16}" text-anchor="middle" fill="#2d5a8a" font-size="10" font-style="italic">(vacío)</text>`);
         }
 
         const badge = s.bases.length
-            ? `<text x="${x+NW/2}" y="${y+29}" text-anchor="middle" fill="#4fc3f7aa" font-size="8.5" font-style="italic">«using ${s.bases.join(', ')}»</text>`
+            ? `<text x="${x + NW / 2}" y="${y + 31}" text-anchor="middle" fill="#4fc3f7bb" font-size="8.5" font-style="italic">«using ${esc(s.bases.join(', '))}»</text>`
             : '';
-        const nameY = s.bases.length ? y + 18 : y + 23;
+        const nameY = s.bases.length ? y + 19 : y + 25;
+        const stats = `${s.fields.length}c · ${s.acts.length}m`;
 
         return `<g class="snode" onclick="navigate(${s.defLine})" style="cursor:pointer">
-          <rect x="${x}" y="${y}" width="${NW}" height="${h}" rx="9" fill="#0d1f2d" stroke="#2d5a8a" stroke-width="1.5"/>
-          <rect x="${x}" y="${y}" width="${NW}" height="${HEADER_H}" rx="9" fill="#112240"/>
-          <rect x="${x}" y="${y+16}" width="${NW}" height="${HEADER_H-16}" fill="#112240"/>
-          <text x="${x+NW/2}" y="${nameY}" text-anchor="middle" fill="#e8f4ff" font-size="13" font-weight="bold">${s.name}</text>
+          <rect x="${x}" y="${y}" width="${NW}" height="${h}" rx="10" fill="#0d1f2d" stroke="#2d5a8a" stroke-width="1.5"/>
+          <rect x="${x}" y="${y}" width="${NW}" height="${HEADER_H}" rx="10" fill="url(#hdr)"/>
+          <rect x="${x}" y="${y + 18}" width="${NW}" height="${HEADER_H - 18}" fill="#112240"/>
+          <text x="${x + NW / 2}" y="${nameY}" text-anchor="middle" fill="#e8f4ff" font-size="13" font-weight="bold">${esc(s.name)}</text>
           ${badge}
+          <text x="${x + NW - 8}" y="${y + 13}" text-anchor="end" fill="#3d6a9a" font-size="8">${stats}</text>
           ${inner.join('\n          ')}
         </g>`;
     }).join('');
 
-    const legend = `<g transform="translate(10,${svgH - 22})">
-      <line x1="0" y1="8" x2="20" y2="8" stroke="#4fc3f7" stroke-width="1.5" stroke-dasharray="5,3" marker-start="url(#tri)"/>
-      <text x="26" y="12" fill="#4fc3f799" font-size="9">herencia (using)</text>
-      <circle cx="120" cy="8" r="4" fill="none" stroke="#90caf9" stroke-width="1"/>
-      <text x="130" y="12" fill="#90caf999" font-size="9">◦ campo</text>
-      <text x="185" y="12" fill="#a5d6a799" font-size="9">⬡ método</text>
-    </g>`;
-
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-body{background:#070e17;margin:0;padding:16px 16px 8px;font-family:'Consolas','Courier New',monospace;overflow:auto}
-h3{color:#4fc3f7;margin:0 0 14px;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;opacity:.8}
-svg{display:block}
+body{background:#0b1120;margin:0;font-family:'Consolas','Courier New',monospace;overflow:hidden;user-select:none}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid #1a2940}
+.bar h3{color:#4fc3f7;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;opacity:.85;margin:0;flex:1}
+.bar .hint{opacity:.35;font-size:9px;color:#8ab}
+.bar button{background:#13233d;color:#7fb3d5;border:1px solid #24466b;border-radius:5px;padding:3px 10px;font-size:11px;cursor:pointer;font-family:inherit}
+.bar button:hover{background:#1a3454;color:#aed6f1}
+#lienzo{width:100vw;height:calc(100vh - 41px);overflow:hidden;cursor:grab}
+#lienzo.pan{cursor:grabbing}
+#mundo{transform-origin:0 0}
 .snode{transition:filter .15s}
-.snode:hover>rect:first-child{stroke:#4fc3f7;stroke-width:2;filter:drop-shadow(0 0 8px #4fc3f750)}
+.snode:hover rect:first-child{stroke:#4fc3f7;stroke-width:2;filter:drop-shadow(0 0 10px #4fc3f755)}
+.leyenda{position:fixed;bottom:10px;left:16px;font-size:9px;color:#5a7a9a;display:flex;gap:16px}
+.leyenda span{display:flex;align-items:center;gap:5px}
 </style></head><body>
-<h3>◈ Shape Diagram &nbsp;·&nbsp; ${list.length} shape${list.length > 1 ? 's' : ''} &nbsp;<span style="opacity:.4;font-size:9px">clic para navegar</span></h3>
-<svg width="${svgW}" height="${svgH}">
+<div class="bar">
+  <h3>◈ Shape Diagram · ${list.length} shape${list.length > 1 ? 's' : ''}</h3>
+  <span class="hint">clic = ir al código · arrastra = mover · rueda = zoom</span>
+  <button onclick="zoom(-0.15)">−</button><span id="zpct" style="color:#7fb3d5;font-size:10px;min-width:36px;text-align:center">100%</span><button onclick="zoom(0.15)">+</button>
+  <button onclick="reset()">reset</button>
+</div>
+<div id="lienzo"><div id="mundo">
+<svg width="${Math.max(svgW, 400)}" height="${Math.max(svgH, 200)}">
 <defs>
-  <marker id="tri" markerWidth="8" markerHeight="8" refX="1" refY="3" orient="auto-start-reverse">
-    <path d="M0,0 L0,6 L6,3 z" fill="none" stroke="#4fc3f7" stroke-width="1.2"/>
+  <marker id="tri" markerWidth="10" markerHeight="10" refX="7" refY="3.5" orient="auto">
+    <path d="M0,0 L0,7 L7,3.5 z" fill="none" stroke="#4fc3f7" stroke-width="1.2"/>
   </marker>
+  <linearGradient id="hdr" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#16304f"/><stop offset="100%" stop-color="#112240"/>
+  </linearGradient>
 </defs>
 ${edges}
 ${nodes}
-${legend}
 </svg>
+</div></div>
+<div class="leyenda">
+  <span><svg width="22" height="10"><line x1="0" y1="5" x2="22" y2="5" stroke="#4fc3f7" stroke-dasharray="6,4"/></svg> using (composición)</span>
+  <span style="color:#ffcc80">⚙ constructor</span>
+  <span style="color:#90caf9">◦ campo</span>
+  <span style="color:#a5d6a7">⬡ método</span>
+</div>
 <script>
 const vscode = acquireVsCodeApi();
-function navigate(line) { vscode.postMessage({ command: 'goToLine', line }); }
+function navigate(line) { if (!arrastrado) vscode.postMessage({ command: 'goToLine', line }); }
+
+// Pan + zoom del lienzo
+const lienzo = document.getElementById('lienzo');
+const mundo  = document.getElementById('mundo');
+let sc = 1, tx = 0, ty = 0;
+let panning = false, arrastrado = false, px = 0, py = 0;
+function aplica() {
+  mundo.style.transform = \`translate(\${tx}px,\${ty}px) scale(\${sc})\`;
+  document.getElementById('zpct').textContent = Math.round(sc * 100) + '%';
+}
+function zoom(d) { sc = Math.min(2.5, Math.max(0.3, sc + d)); aplica(); }
+function reset() { sc = 1; tx = 0; ty = 0; aplica(); }
+lienzo.addEventListener('wheel', e => {
+  e.preventDefault();
+  zoom(e.deltaY < 0 ? 0.1 : -0.1);
+}, { passive: false });
+lienzo.addEventListener('mousedown', e => { panning = true; arrastrado = false; px = e.clientX; py = e.clientY; lienzo.classList.add('pan'); });
+window.addEventListener('mousemove', e => {
+  if (!panning) return;
+  const dx = e.clientX - px, dy = e.clientY - py;
+  if (Math.abs(dx) + Math.abs(dy) > 3) arrastrado = true;
+  tx += dx; ty += dy; px = e.clientX; py = e.clientY; aplica();
+});
+window.addEventListener('mouseup', () => { panning = false; lienzo.classList.remove('pan'); setTimeout(() => arrastrado = false, 50); });
 </script>
 </body></html>`;
 }
@@ -1156,13 +1329,49 @@ function activate(context) {
     });
     client.start();
 
-    //    VM path resolver                   
+    //    VM path resolver
     const getVmPath = () => {
         const config = vscode.workspace.getConfiguration('orion');
         return config.get('executablePath') || _findVmPath(vscode.window.activeTextEditor?.document?.fileName || '');
     };
 
-    //    Compiler diagnostics on save / open            
+    //    Formatter — orion fmt
+    // Habilita "Format Document" (Shift+Alt+F) y, si el usuario activa
+    // "editor.formatOnSave", el archivo se normaliza en cada guardado.
+    // Corre el fmt del compilador sobre una copia temporal del buffer (para
+    // formatear también cambios sin guardar) y reemplaza el documento entero.
+    context.subscriptions.push(
+        vscode.languages.registerDocumentFormattingEditProvider('orion', {
+            provideDocumentFormattingEdits(document) {
+                return new Promise(resolve => {
+                    const vmPath = getVmPath();
+                    if (!vmPath) return resolve([]);
+                    const tmp = path.join(os.tmpdir(), `orion_fmt_${process.pid}_${Date.now()}.orx`);
+                    try { fs.writeFileSync(tmp, document.getText(), 'utf8'); }
+                    catch { return resolve([]); }
+                    const proc = spawn(vmPath, ['--format', tmp], { windowsHide: true });
+                    let out = '';
+                    proc.stdout.on('data', d => { out += d.toString(); });
+                    proc.on('close', code => {
+                        try { fs.unlinkSync(tmp); } catch {}
+                        // Sintaxis rota o fmt falló: no tocar el documento
+                        if (code !== 0 || !out.trim()) return resolve([]);
+                        const full = new vscode.Range(
+                            document.positionAt(0),
+                            document.positionAt(document.getText().length)
+                        );
+                        resolve([vscode.TextEdit.replace(full, out)]);
+                    });
+                    proc.on('error', () => {
+                        try { fs.unlinkSync(tmp); } catch {}
+                        resolve([]);
+                    });
+                });
+            }
+        })
+    );
+
+    //    Compiler diagnostics on save / open
     context.subscriptions.push(
         vscode.workspace.onDidSaveTextDocument(doc => {
             if (doc.languageId === 'orion') runCompilerCheck(doc);

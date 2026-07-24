@@ -2,7 +2,7 @@
   "name": "orion-lang",
   "displayName": "Orion Language",
   "description": "Soporte completo para el lenguaje de programación Orion: syntax highlighting, IntelliSense, diagnósticos reales del compilador, watch mode, test explorer, REPL, route explorer, shape diagram y más.",
-  "version": "0.5.0",
+  "version": "0.7.9",
   "publisher": "AngelZapata",
   "author": {
     "name": "Angel Zapata",
@@ -10,7 +10,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/AngelZapata/orion-language"
+    "url": "https://github.com/angeldevmobile/Extension-programming-orion.git"
   },
   "license": "MIT",
   "engines": {
@@ -43,12 +43,19 @@
     "languages": [
       {
         "id": "orion",
-        "aliases": ["Orion", "orion"],
-        "extensions": [".orx", ".or", ".orion"],
+        "aliases": [
+          "Orion",
+          "orion"
+        ],
+        "extensions": [
+          ".orx",
+          ".or",
+          ".orion"
+        ],
         "configuration": "./language-configuration.json",
         "icon": {
           "light": "images/orion.png",
-          "dark":  "images/orion.png"
+          "dark": "images/orion.png"
         }
       }
     ],
@@ -220,19 +227,58 @@
         }
       ],
       "commandPalette": [
-        { "command": "orion-lang.runOrionFile",           "when": "editorLangId == orion" },
-        { "command": "orion-lang.restartLanguageServer",  "when": "editorLangId == orion" },
-        { "command": "orion-lang.watchFile",              "when": "editorLangId == orion" },
-        { "command": "orion-lang.stopWatch",              "when": "editorLangId == orion" },
-        { "command": "orion-lang.openRepl",               "when": "editorLangId == orion" },
-        { "command": "orion-lang.sendToRepl",             "when": "editorLangId == orion && editorHasSelection" },
-        { "command": "orion-lang.showRoutes",             "when": "editorLangId == orion" },
-        { "command": "orion-lang.showShapeDiagram",       "when": "editorLangId == orion" },
-        { "command": "orion-lang.checkFile",              "when": "editorLangId == orion" },
-        { "command": "orion-lang.openPackageManager",     "when": "editorLangId == orion" },
-        { "command": "orion-lang.generateDocs",           "when": "editorLangId == orion" },
-        { "command": "orion-lang.showImportGraph",        "when": "editorLangId == orion" },
-        { "command": "orion-lang.runSelectionJupyter",    "when": "editorLangId == orion" }
+        {
+          "command": "orion-lang.runOrionFile",
+          "when": "editorLangId == orion"
+        },
+        {
+          "command": "orion-lang.restartLanguageServer",
+          "when": "editorLangId == orion"
+        },
+        {
+          "command": "orion-lang.watchFile",
+          "when": "editorLangId == orion"
+        },
+        {
+          "command": "orion-lang.stopWatch",
+          "when": "editorLangId == orion"
+        },
+        {
+          "command": "orion-lang.openRepl",
+          "when": "editorLangId == orion"
+        },
+        {
+          "command": "orion-lang.sendToRepl",
+          "when": "editorLangId == orion && editorHasSelection"
+        },
+        {
+          "command": "orion-lang.showRoutes",
+          "when": "editorLangId == orion"
+        },
+        {
+          "command": "orion-lang.showShapeDiagram",
+          "when": "editorLangId == orion"
+        },
+        {
+          "command": "orion-lang.checkFile",
+          "when": "editorLangId == orion"
+        },
+        {
+          "command": "orion-lang.openPackageManager",
+          "when": "editorLangId == orion"
+        },
+        {
+          "command": "orion-lang.generateDocs",
+          "when": "editorLangId == orion"
+        },
+        {
+          "command": "orion-lang.showImportGraph",
+          "when": "editorLangId == orion"
+        },
+        {
+          "command": "orion-lang.runSelectionJupyter",
+          "when": "editorLangId == orion"
+        }
       ]
     },
     "keybindings": [
@@ -258,16 +304,22 @@
       }
     ],
     "breakpoints": [
-      { "language": "orion" }
+      {
+        "language": "orion"
+      }
     ],
     "debuggers": [
       {
         "type": "orion",
         "label": "Orion Debug",
-        "languages": ["orion"],
+        "languages": [
+          "orion"
+        ],
         "configurationAttributes": {
           "launch": {
-            "required": ["program"],
+            "required": [
+              "program"
+            ],
             "properties": {
               "program": {
                 "type": "string",
@@ -315,7 +367,7 @@
           "default": "",
           "description": "Ruta al ejecutable orion.exe (orion-vm/target/release/orion.exe). Si está vacío, se detecta automáticamente."
         },
-"orion.enableDiagnostics": {
+        "orion.enableDiagnostics": {
           "type": "boolean",
           "default": true,
           "description": "Habilitar diagnósticos de sintaxis y semántica en tiempo real (LSP)."
@@ -338,7 +390,11 @@
         "orion.trace.server": {
           "scope": "window",
           "type": "string",
-          "enum": ["off", "messages", "verbose"],
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
           "default": "off",
           "description": "Traza la comunicación entre VS Code y el Orion Language Server."
         }
