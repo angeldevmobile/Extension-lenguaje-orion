@@ -1,0 +1,114 @@
+name: Build & Package VSIX (multiplataforma)
+
+# Compila el binario nativo de Orion en cada SO y empaqueta un .vsix
+# ESPECÍFICO POR PLATAFORMA (vsce --target), que es lo que exige el Marketplace
+# para extensiones que traen binarios nativos. En push de un tag `v*` también
+# PUBLICA al Marketplace (requiere el secret VSCE_PAT).
+#
+# El código del LENGUAJE vive en otro repo (angeldevmobile/Orion); se clona aquí
+# para compilar el binario de cada plataforma. Si ese repo fuera PRIVADO, añade
+# un secret con permiso de lectura y pásalo a actions/checkout (ver más abajo).
+
+on:
+  workflow_dispatch:        # permite lanzarlo a mano desde la pestaña Actions
+  push:
+    tags: ['v*']            # v0.8.0, v0.8.1, ... → build + publish
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false      # que un SO no tumbe a los demás
+      matrix:
+        include:
+          - os: windows-latest
+            target: win32-x64
+            binName: orion.exe
+          - os: ubuntu-latest
+            target: linux-x64
+            binName: orion
+          - os: macos-13          # Intel
+            target: darwin-x64
+            binName: orion
+          - os: macos-14          # Apple Silicon
+            target: darwin-arm64
+            binName: orion
+
+    steps:
+      - name: Checkout extensión
+        uses: actions/checkout@v4
+
+      - name: Checkout lenguaje (orion-vm)
+        uses: actions/checkout@v4
+        with:
+          repository: angeldevmobile/Orion
+          path: lang
+          # Si Orion.git es PRIVADO, descomenta y crea el secret ORION_REPO_TOKEN
+          # (un PAT con permiso 'repo' de solo lectura):
+          # token: ${{ secrets.ORION_REPO_TOKEN }}
+
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache de compilación Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: lang/orion-vm
+
+      # Dependencias de sistema para las crates nativas (egui/winit, ssh2, tls).
+      # Ajusta si la compilación se queja de alguna lib faltante.
+      - name: Dependencias de sistema (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            pkg-config libssl-dev libssh2-1-dev \
+            libx11-dev libxkbcommon-dev libwayland-dev \
+            libgl1-mesa-dev libxcb1-dev
+
+      - name: Compilar orion (release)
+        working-directory: lang/orion-vm
+        run: cargo build --release
+
+      - name: Copiar binario al bundle bin/<target>/
+        shell: bash
+        run: |
+          mkdir -p "bin/${{ matrix.target }}"
+          cp "lang/orion-vm/target/release/${{ matrix.binName }}" "bin/${{ matrix.target }}/${{ matrix.binName }}"
+          # el binario debe ser ejecutable en mac/linux
+          chmod +x "bin/${{ matrix.target }}/${{ matrix.binName }}" || true
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Instalar dependencias de la extensión
+        run: npm ci
+
+      - name: Empaquetar VSIX (por plataforma)
+        shell: bash
+        run: |
+          npx --yes @vscode/vsce package --target "${{ matrix.target }}" \
+            -o "orion-lang-${{ matrix.target }}.vsix"
+
+      - name: Subir el VSIX como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: vsix-${{ matrix.target }}
+          path: 'orion-lang-*.vsix'
+          if-no-files-found: error
+
+      # Publica SOLO cuando el disparador es un tag v* y hay PAT configurado.
+      - name: Publicar al Marketplace (solo en tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          npx --yes @vscode/vsce publish --target "${{ matrix.target }}" \
+            --packagePath "orion-lang-${{ matrix.target }}.vsix"
