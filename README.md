@@ -191,4 +191,11 @@ See [CHANGELOG](CHANGELOG.md) for full release history.
 
 ---
 
-*Built with Rust · Powered by Cranelift JIT*
+## Project History
+
+This extension was originally created in **2025**. It was first hosted in a previous
+GitHub repository, which has since been removed and migrated to this repository.
+
+---
+
+*Built with Rust · Powered by Cranelift JIT · Created in 2025*
