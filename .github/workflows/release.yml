@@ -1,3 +1,4 @@
+# Repositorio migrado a angeldevmobile/Extension-lenguaje-orion (2025).
 name: Build & Package VSIX (multiplataforma)
 
 # Compila el binario nativo de Orion en cada SO y empaqueta un .vsix
