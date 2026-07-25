@@ -1,8 +1,8 @@
 {
-  "name": "orion-lang",
+  "name": "oriondev",
   "displayName": "Orion Language",
   "description": "Soporte completo para el lenguaje de programación Orion: syntax highlighting, IntelliSense, diagnósticos reales del compilador, watch mode, test explorer, REPL, route explorer, shape diagram y más.",
-  "version": "0.7.9",
+  "version": "0.8.0",
   "publisher": "AngelZapata",
   "author": {
     "name": "Angel Zapata",

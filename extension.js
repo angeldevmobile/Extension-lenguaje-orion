@@ -14,6 +14,13 @@ let watchChannel = null;
 let watchStatusItem = null;
 let testController = null;
 let compilerDiagnostics;
+let extensionContext = null;
+
+// GitHub Release que hospeda el binario del compilador (descarga on-demand).
+// Usamos el Release "latest" para que los usuarios reciban automáticamente el
+// binario más reciente cuando se publica una versión nueva del lenguaje, sin
+// necesidad de republicar la extensión.
+const ORION_RELEASE_REPO = 'angeldevmobile/Orion';
 
 //   ANSI / helpers                     
 
@@ -30,7 +37,8 @@ function _findVmPath(filePath) {
     const bundled = path.join(__dirname, 'bin', `${platform}-${arch}`, `orion${ext}`);
 
     const candidates = [
-        bundled,
+        _downloadedBinaryPath(),   // binario descargado on-demand (almacenamiento global)
+        bundled,                   // por compatibilidad si algún día se vuelve a bundlear
         ws && path.join(ws, 'orion-vm', 'target', 'release', `orion${ext}`),
         ws && path.join(ws, `orion${ext}`),
         filePath && path.join(path.dirname(filePath), '..', 'orion-vm', 'target', 'release', `orion${ext}`),
@@ -38,6 +46,145 @@ function _findVmPath(filePath) {
 
     const found = candidates.find(p => { try { fs.accessSync(p); return true; } catch { return false; } });
     return found || (ws ? path.join(ws, 'orion-vm', 'target', 'release', `orion${ext}`) : `orion${ext}`);
+}
+
+//   Descarga on-demand del compilador desde el GitHub Release
+
+// Ruta donde guardamos el binario descargado (persistente entre sesiones).
+function _downloadedBinaryPath() {
+    if (!extensionContext) return null;
+    const ext = process.platform === 'win32' ? '.exe' : '';
+    return path.join(extensionContext.globalStorageUri.fsPath, `orion${ext}`);
+}
+
+// Nombre del asset del release según plataforma/arquitectura (null si no hay binario).
+function _assetName() {
+    const p = process.platform, a = process.arch;
+    if (p === 'win32'  && a === 'x64')   return 'orion-win32-x64.exe';
+    if (p === 'linux'  && a === 'x64')   return 'orion-linux-x64';
+    if (p === 'darwin' && a === 'arm64') return 'orion-darwin-arm64';
+    return null;
+}
+
+function _fileExists(p) {
+    try { fs.accessSync(p); return true; } catch { return false; }
+}
+
+// ¿Hay ya un orion utilizable? (config del usuario, descargado, o build en el workspace)
+function _resolveExistingOrion() {
+    const configured = vscode.workspace.getConfiguration('orion').get('executablePath');
+    if (configured && _fileExists(configured)) return configured;
+    const dl = _downloadedBinaryPath();
+    if (dl && _fileExists(dl)) return dl;
+    const p = _findVmPath(vscode.window.activeTextEditor?.document?.fileName || '');
+    if (_fileExists(p)) return p;
+    return null;
+}
+
+// ¿Está 'orion' disponible en el PATH del sistema?
+function _orionOnPath() {
+    return new Promise((resolve) => {
+        const ext = process.platform === 'win32' ? '.exe' : '';
+        try {
+            const proc = spawn(`orion${ext}`, ['--version'], { windowsHide: true });
+            proc.on('error', () => resolve(false));
+            proc.on('close', () => resolve(true));
+        } catch { resolve(false); }
+    });
+}
+
+// Descarga una URL a un archivo, siguiendo redirecciones (GitHub → objects.githubusercontent.com).
+function _downloadToFile(url, dest, onProgress) {
+    return new Promise((resolve, reject) => {
+        const req = https.get(url, { headers: { 'User-Agent': 'orion-vscode-extension' } }, (res) => {
+            if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+                res.resume();
+                _downloadToFile(res.headers.location, dest, onProgress).then(resolve, reject);
+                return;
+            }
+            if (res.statusCode !== 200) {
+                res.resume();
+                reject(new Error(`HTTP ${res.statusCode}`));
+                return;
+            }
+            const total = parseInt(res.headers['content-length'] || '0', 10);
+            let received = 0;
+            const file = fs.createWriteStream(dest);
+            res.on('data', (chunk) => {
+                received += chunk.length;
+                if (onProgress && total) onProgress(received / total);
+            });
+            res.pipe(file);
+            file.on('finish', () => file.close(() => resolve()));
+            file.on('error', (e) => { try { fs.unlinkSync(dest); } catch {} reject(e); });
+        });
+        req.on('error', reject);
+        req.setTimeout(120000, () => req.destroy(new Error('timeout de descarga')));
+    });
+}
+
+function _showManualInstallMessage(reason) {
+    const OPEN = 'Descargar el CLI';
+    const SET  = 'Configurar ruta';
+    vscode.window.showWarningMessage(
+        `${reason} Instala el CLI de Orion y define "orion.executablePath" en Configuración.`,
+        OPEN, SET,
+    ).then((choice) => {
+        if (choice === OPEN) {
+            vscode.env.openExternal(vscode.Uri.parse(`https://github.com/${ORION_RELEASE_REPO}/releases/latest`));
+        } else if (choice === SET) {
+            vscode.commands.executeCommand('workbench.action.openSettings', 'orion.executablePath');
+        }
+    });
+}
+
+// Garantiza que el compilador esté disponible; si no, lo descarga del Release.
+// Nunca lanza: en el peor caso muestra un aviso con salida manual.
+async function ensureOrionBinary(context) {
+    // 1. ¿Ya está resuelto localmente o en el PATH? No descargamos nada.
+    if (_resolveExistingOrion()) return;
+    if (await _orionOnPath()) return;
+
+    // 2. ¿Hay binario para esta plataforma?
+    const asset = _assetName();
+    if (!asset) {
+        _showManualInstallMessage(`No hay binario precompilado para tu plataforma (${process.platform}-${process.arch}).`);
+        return;
+    }
+
+    // 3. Descargar al almacenamiento global.
+    const destDir = context.globalStorageUri.fsPath;
+    const dest    = _downloadedBinaryPath();
+    const tmp     = dest + '.download';
+    const url     = `https://github.com/${ORION_RELEASE_REPO}/releases/latest/download/${asset}`;
+
+    try {
+        fs.mkdirSync(destDir, { recursive: true });
+        await vscode.window.withProgress({
+            location: vscode.ProgressLocation.Notification,
+            title: 'Orion: descargando el compilador…',
+            cancellable: false,
+        }, async (progress) => {
+            let last = 0;
+            await _downloadToFile(url, tmp, (frac) => {
+                const pct = Math.round(frac * 100);
+                if (pct > last) { progress.report({ increment: pct - last, message: `${pct}%` }); last = pct; }
+            });
+        });
+
+        try { fs.unlinkSync(dest); } catch {}
+        fs.renameSync(tmp, dest);
+
+        if (process.platform !== 'win32') fs.chmodSync(dest, 0o755);
+        if (process.platform === 'darwin') {
+            // Evita que Gatekeeper bloquee un binario sin firmar bajado de internet.
+            try { spawn('xattr', ['-dr', 'com.apple.quarantine', dest], { windowsHide: true }); } catch {}
+        }
+        vscode.window.showInformationMessage('Orion: compilador listo ✔');
+    } catch (e) {
+        try { fs.unlinkSync(tmp); } catch {}
+        _showManualInstallMessage(`No se pudo descargar el compilador (${e && e.message ? e.message : e}).`);
+    }
 }
 
 
@@ -1303,11 +1450,15 @@ async function previewThink(expression, vmPath) {
 
 //   activate                       
 
-function activate(context) {
+async function activate(context) {
     console.log('Orion Extension Activated');
+    extensionContext = context;
 
     compilerDiagnostics = vscode.languages.createDiagnosticCollection('orion-compiler');
     context.subscriptions.push(compilerDiagnostics);
+
+    // Asegura el compilador (descarga on-demand desde el GitHub Release si hace falta).
+    await ensureOrionBinary(context);
 
     //    LSP Client
     const serverModule = context.asAbsolutePath(path.join('server', 'server.js'));

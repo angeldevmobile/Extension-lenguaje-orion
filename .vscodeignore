@@ -1,7 +1,16 @@
 .vscode/**
 .vscode-test/**
+.github/**
 .gitignore
 vsc-extension-quickstart.md
 package-lock.json
 **/*.map
 **/.DS_Store
+
+# El compilador ya no se empaqueta: se descarga on-demand desde el GitHub Release.
+bin/**
+
+# Artefactos y documentación de desarrollo (no van en el paquete del Marketplace).
+*.vsix
+scripts/**
+PUBLISHING.md

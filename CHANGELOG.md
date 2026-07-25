@@ -2,6 +2,17 @@
 
 All notable changes to the "orion-lang" extension will be documented in this file.
 
+## [0.8.0] - 2026-07-25
+
+### Changed
+- **Extensión ~30× más ligera** (de ~63 MB a ~2 MB): el compilador de Orion ya **no se empaqueta** en el `.vsix`. Ahora se **descarga automáticamente on-demand** desde el [GitHub Release](https://github.com/angeldevmobile/Orion/releases) la primera vez que abres un archivo Orion, guardándose en el almacenamiento global de la extensión.
+- El identificador de la extensión pasó a `oriondev` (el nombre visible sigue siendo "Orion Language").
+
+### Added
+- Descarga automática del binario correcto según plataforma/arquitectura (Windows x64, Linux x64, macOS arm64), con barra de progreso.
+- En macOS se elimina el atributo de cuarentena tras la descarga para evitar bloqueos de Gatekeeper; en Unix se marca ejecutable (`chmod +x`).
+- Red de seguridad: si la descarga falla o no hay binario para la plataforma, se muestra un aviso con acceso directo a descargar el CLI o a configurar `orion.executablePath`. La extensión nunca queda bloqueada.
+
 ## [0.7.7] - 2026-07-21
 
 ### Changed
