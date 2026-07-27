@@ -77,28 +77,32 @@ fn greet(name: string) -> string {
   return "Hello, " + name + "!"
 }
 
--- OOP with shapes
+-- OOP with shapes. Fields are accessed directly inside the shape,
+-- with no `self.` prefix.
 shape Person {
-  name: string
-  age: int
+  name: string = ""
+  age:  int    = 0
 
   on_create(n, a) {
-    self.name = n
-    self.age = a
+    name = n
+    age  = a
   }
 
-  act greet() {
-    show "Hi, I'm " + self.name
+  act say_hi() {
+    show "Hi, I'm " + name
   }
 }
 
-let p = Person("Angel", 25)
-p.greet()
+-- Orion has no `let`: assignment declares the variable.
+p = Person("Angel", 25)
+p.say_hi()
 
 -- Async / await
-task fn fetchData(url: string) {
-  let res = await reach(url)
-  return res
+use "net"
+
+async fn fetch_data(url: string) {
+  res = net.get(url)
+  return res.body
 }
 ```
 
@@ -110,9 +114,9 @@ task fn fetchData(url: string) {
 
 **Real compiler diagnostics.** Errors from the Rust compiler appear in the Problems panel as you save: lexical errors, syntax errors, and type warnings, all with precise line numbers.
 
-**REPL.** Open an interactive Orion REPL terminal inside VS Code with `Orion: Abrir REPL`.
+**REPL.** Open an interactive Orion REPL terminal inside VS Code with `Orion: Open REPL`.
 
-**Watch mode.** Auto run your file on every save with `Orion: Iniciar Watch Mode`. Output goes to a dedicated panel.
+**Watch mode.** Auto run your file on every save with `Orion: Start watch mode`. Output goes to a dedicated panel.
 
 **Test runner.** Auto discovers and runs `test_*.orx` files in the Test Explorer.
 
@@ -144,17 +148,18 @@ Open any `.orx` file and a row of one click actions appears in the editor title 
 
 | Command | Shortcut | Description |
 |---|---|---|
-| Orion: Ejecutar archivo | `Ctrl+Shift+R` | Run the current `.orx` file |
-| Orion: Iniciar Watch Mode | | Auto run on save |
-| Orion: Detener Watch Mode | | Stop watch mode |
-| Orion: Abrir REPL | | Open interactive REPL |
-| Orion: Verificar archivo | | Run compiler check with type hints |
+| Orion: Run file | `Ctrl+Shift+R` | Run the current `.orx` file |
+| Orion: Start watch mode | | Auto run on save |
+| Orion: Stop watch mode | | Stop watch mode |
+| Orion: Open REPL | | Open interactive REPL |
+| Orion: Check file (compiler) | | Run compiler check with type hints |
 | Orion: Shape Diagram | | Show shape UML diagram |
 | Orion: Route Explorer | | Browse and test HTTP routes |
 | Orion: Import Graph | `Ctrl+Shift+G` | Show import dependency graph |
-| Orion: Generar Documentación | `Ctrl+Shift+D` | Generate HTML docs |
+| Orion: Generate documentation | `Ctrl+Shift+D` | Generate HTML docs |
 | Orion: Package Manager | | Open package manager UI |
-| Orion: Ejecutar Selección | `Shift+Enter` | Run selected code interactively |
+| Orion: Run selection (interactive) | `Shift+Enter` | Run selected code interactively |
+| Orion: Update compiler | | Check for and install a newer compiler |
 
 ## Settings
 

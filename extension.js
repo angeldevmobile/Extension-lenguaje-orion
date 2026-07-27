@@ -124,10 +124,10 @@ function _downloadToFile(url, dest, onProgress) {
 }
 
 function _showManualInstallMessage(reason) {
-    const OPEN = 'Descargar el CLI';
-    const SET  = 'Configurar ruta';
+    const OPEN = 'Download the CLI';
+    const SET  = 'Set the path';
     vscode.window.showWarningMessage(
-        `${reason} Instala el CLI de Orion y define "orion.executablePath" en Configuración.`,
+        `${reason} Install the Orion CLI and set "orion.executablePath" in Settings.`,
         OPEN, SET,
     ).then((choice) => {
         if (choice === OPEN) {
@@ -162,7 +162,7 @@ async function ensureOrionBinary(context) {
         fs.mkdirSync(destDir, { recursive: true });
         await vscode.window.withProgress({
             location: vscode.ProgressLocation.Notification,
-            title: 'Orion: descargando el compilador…',
+            title: 'Orion: downloading the compiler…',
             cancellable: false,
         }, async (progress) => {
             let last = 0;
@@ -180,10 +180,176 @@ async function ensureOrionBinary(context) {
             // Evita que Gatekeeper bloquee un binario sin firmar bajado de internet.
             try { spawn('xattr', ['-dr', 'com.apple.quarantine', dest], { windowsHide: true }); } catch {}
         }
-        vscode.window.showInformationMessage('Orion: compilador listo ✔');
+        vscode.window.showInformationMessage('Orion: compiler ready ✔');
     } catch (e) {
         try { fs.unlinkSync(tmp); } catch {}
         _showManualInstallMessage(`No se pudo descargar el compilador (${e && e.message ? e.message : e}).`);
+    }
+}
+
+
+//   Actualización del compilador descargado
+
+// El .vsix no lleva el binario: se descarga aparte al globalStorage. VS Code
+// actualiza la EXTENSIÓN desde el Marketplace, pero nunca ese archivo, así que
+// sin esto un usuario se queda con el compilador del día que lo instaló y no
+// recibe ningún arreglo posterior.
+//
+// Solo se gestiona el binario que descargamos nosotros. Si el usuario configuró
+// `orion.executablePath` o tiene orion en el PATH, ese es suyo y no se toca.
+//
+// La versión se lee con `orion --version`, no de un archivo marcador: un
+// marcador solo existiría en descargas hechas de aquí en adelante, y los que
+// hay que rescatar son justo los que YA tienen un binario viejo.
+
+const UPDATE_LAST_CHECK_KEY = 'orion.compiler.lastUpdateCheck';
+const UPDATE_SKIPPED_KEY    = 'orion.compiler.skippedVersion';
+const UPDATE_INTERVAL_MS    = 24 * 60 * 60 * 1000;   // una vez al día, no en cada arranque
+
+// "Orion VM v0.1.2 (Rust) — …" → "0.1.2"
+function _parseVersion(text) {
+    const m = /v(\d+)\.(\d+)\.(\d+)/.exec(text || '');
+    return m ? `${m[1]}.${m[2]}.${m[3]}` : null;
+}
+
+// -1 si a < b, 0 si iguales, 1 si a > b. Numérico por componente: comparar como
+// strings haría que "0.10.0" pareciera anterior a "0.9.0".
+function _cmpVersions(a, b) {
+    const pa = a.split('.').map(Number);
+    const pb = b.split('.').map(Number);
+    for (let i = 0; i < 3; i++) {
+        const x = pa[i] || 0, y = pb[i] || 0;
+        if (x !== y) return x < y ? -1 : 1;
+    }
+    return 0;
+}
+
+function _binaryVersion(exe) {
+    return new Promise((resolve) => {
+        try {
+            const proc = spawn(exe, ['--version'], { windowsHide: true });
+            let out = '';
+            proc.stdout.on('data', (d) => { out += d; });
+            proc.on('error', () => resolve(null));
+            proc.on('close', () => resolve(_parseVersion(out)));
+        } catch { resolve(null); }
+    });
+}
+
+function _latestReleaseTag() {
+    return new Promise((resolve) => {
+        const req = https.get(
+            `https://api.github.com/repos/${ORION_RELEASE_REPO}/releases/latest`,
+            { headers: { 'User-Agent': 'orion-vscode-extension', 'Accept': 'application/vnd.github+json' } },
+            (res) => {
+                if (res.statusCode !== 200) { res.resume(); resolve(null); return; }
+                let body = '';
+                res.on('data', (d) => { body += d; });
+                res.on('end', () => {
+                    try { resolve(JSON.parse(body).tag_name || null); } catch { resolve(null); }
+                });
+            },
+        );
+        req.on('error', () => resolve(null));
+        // destroy() con Error para garantizar que salte 'error' y la promesa resuelva.
+        req.setTimeout(10000, () => req.destroy(new Error('timeout')));
+    });
+}
+
+// Descarga el asset del tag dado y lo deja como binario activo.
+async function _installCompiler(context, tag) {
+    const asset = _assetName();
+    if (!asset) {
+        _showManualInstallMessage(`No hay binario precompilado para tu plataforma (${process.platform}-${process.arch}).`);
+        return false;
+    }
+    const destDir = context.globalStorageUri.fsPath;
+    const dest    = _downloadedBinaryPath();
+    const tmp     = dest + '.download';
+    const url     = tag
+        ? `https://github.com/${ORION_RELEASE_REPO}/releases/download/${tag}/${asset}`
+        : `https://github.com/${ORION_RELEASE_REPO}/releases/latest/download/${asset}`;
+
+    try {
+        fs.mkdirSync(destDir, { recursive: true });
+        await vscode.window.withProgress({
+            location: vscode.ProgressLocation.Notification,
+            title: 'Orion: downloading the compiler…',
+            cancellable: false,
+        }, async (progress) => {
+            let last = 0;
+            await _downloadToFile(url, tmp, (frac) => {
+                const pct = Math.round(frac * 100);
+                if (pct > last) { progress.report({ increment: pct - last, message: `${pct}%` }); last = pct; }
+            });
+        });
+
+        try { fs.unlinkSync(dest); } catch {}
+        fs.renameSync(tmp, dest);
+
+        if (process.platform !== 'win32') fs.chmodSync(dest, 0o755);
+        if (process.platform === 'darwin') {
+            try { spawn('xattr', ['-dr', 'com.apple.quarantine', dest], { windowsHide: true }); } catch {}
+        }
+        return true;
+    } catch (e) {
+        try { fs.unlinkSync(tmp); } catch {}
+        _showManualInstallMessage(`No se pudo instalar el compilador (${e && e.message ? e.message : e}).`);
+        return false;
+    }
+}
+
+// Comprueba si hay compilador nuevo y ofrece actualizarlo.
+// `force` (comando manual) ignora el intervalo y la versión omitida, e informa
+// también cuando ya está al día.
+async function checkCompilerUpdate(context, force = false) {
+    // Si el usuario apunta a su propio binario, no es cosa nuestra.
+    const configured = vscode.workspace.getConfiguration('orion').get('executablePath');
+    if (configured) {
+        if (force) vscode.window.showInformationMessage('Orion: you are using your own compiler (orion.executablePath); it is not updated from here.');
+        return;
+    }
+    const dest = _downloadedBinaryPath();
+    if (!dest || !_fileExists(dest)) {
+        if (force) vscode.window.showInformationMessage('Orion: the extension has not downloaded any compiler.');
+        return;
+    }
+
+    if (!force) {
+        const last = context.globalState.get(UPDATE_LAST_CHECK_KEY, 0);
+        if (Date.now() - last < UPDATE_INTERVAL_MS) return;
+    }
+    await context.globalState.update(UPDATE_LAST_CHECK_KEY, Date.now());
+
+    const [current, tag] = await Promise.all([_binaryVersion(dest), _latestReleaseTag()]);
+    const latest = _parseVersion(tag);
+    // Sin red, sin release o binario ilegible: silencio, salvo comando manual.
+    if (!current || !latest) {
+        if (force) vscode.window.showWarningMessage('Orion: could not check for a newer compiler.');
+        return;
+    }
+    if (_cmpVersions(current, latest) >= 0) {
+        if (force) vscode.window.showInformationMessage(`Orion: the compiler is up to date (v${current}).`);
+        return;
+    }
+    if (!force && context.globalState.get(UPDATE_SKIPPED_KEY) === latest) return;
+
+    const UPDATE = 'Update';
+    const LATER  = 'Not now';
+    const SKIP   = 'Skip this version';
+    const choice = await vscode.window.showInformationMessage(
+        `Orion: a newer compiler is available (v${latest}). You have v${current}.`,
+        UPDATE, LATER, SKIP,
+    );
+    if (choice === SKIP) { await context.globalState.update(UPDATE_SKIPPED_KEY, latest); return; }
+    if (choice !== UPDATE) return;
+
+    if (await _installCompiler(context, tag)) {
+        await context.globalState.update(UPDATE_SKIPPED_KEY, undefined);
+        vscode.window.showInformationMessage(`Orion: compiler updated to v${latest} ✔`);
+        // El LSP lee los builtins del compilador AL ARRANCAR: sin reiniciar, el
+        // autocompletado seguiría mostrando la superficie de la versión vieja.
+        try { await vscode.commands.executeCommand('orion-lang.restartLanguageServer'); } catch {}
     }
 }
 
@@ -1187,7 +1353,7 @@ ${items.length === 0 ? '<p class="empty">No se encontraron símbolos documentabl
 
 function generateDocs(context) {
     const editor = vscode.window.activeTextEditor;
-    if (!editor) { vscode.window.showErrorMessage('Abre un archivo Orion primero'); return; }
+    if (!editor) { vscode.window.showErrorMessage('Open an Orion file first'); return; }
     const text = editor.document.getText();
     const items = parseDocItems(text);
     const panel = vscode.window.createWebviewPanel(
@@ -1318,7 +1484,7 @@ function pick(label) {
 
 async function showImportGraph(context) {
     const editor = vscode.window.activeTextEditor;
-    if (!editor) { vscode.window.showErrorMessage('Abre un archivo Orion primero'); return; }
+    if (!editor) { vscode.window.showErrorMessage('Open an Orion file first'); return; }
     const ws   = vscode.workspace.workspaceFolders?.[0]?.uri?.fsPath || '';
     const root = editor.document.fileName;
     const { nodes, edges } = await collectImportGraph(root, ws);
@@ -1393,7 +1559,7 @@ async function runSelectionJupyter(context, getVmPath) {
     if (!editor) return;
     const selection = editor.document.getText(editor.selection);
     const code = selection.trim() || editor.document.getText();
-    if (!code) { vscode.window.showWarningMessage('Selecciona código para ejecutar'); return; }
+    if (!code) { vscode.window.showWarningMessage('Select some code to run'); return; }
 
     // Create/show panel
     if (!_jupyterPanel) {
@@ -1459,6 +1625,10 @@ async function activate(context) {
 
     // Asegura el compilador (descarga on-demand desde el GitHub Release si hace falta).
     await ensureOrionBinary(context);
+
+    // Y comprueba si el ya descargado quedó atrás. Sin await: es una petición de
+    // red y no debe retrasar el arranque del LSP ni bloquear la activación.
+    checkCompilerUpdate(context).catch(() => {});
 
     //    LSP Client
     const serverModule = context.asAbsolutePath(path.join('server', 'server.js'));
@@ -1537,10 +1707,10 @@ async function activate(context) {
 
     const runOrion = vscode.commands.registerCommand('orion-lang.runOrionFile', () => {
         const editor = vscode.window.activeTextEditor;
-        if (!editor) { vscode.window.showErrorMessage('No hay editor activo'); return; }
+        if (!editor) { vscode.window.showErrorMessage('No active editor'); return; }
         const filePath = editor.document.fileName;
         if (!['.orx', '.or', '.orion'].some(ext => filePath.endsWith(ext))) {
-            vscode.window.showErrorMessage('No es un archivo Orion'); return;
+            vscode.window.showErrorMessage('Not an Orion file'); return;
         }
         editor.document.save().then(() => {
             const config = vscode.workspace.getConfiguration('orion');
@@ -1564,17 +1734,17 @@ async function activate(context) {
 
     const restartCmd = vscode.commands.registerCommand('orion-lang.restartLanguageServer', async () => {
         if (client) {
-            vscode.window.showInformationMessage('Reiniciando Orion Language Server...');
+            vscode.window.showInformationMessage('Restarting the Orion language server...');
             await client.stop();
             await client.start();
-            vscode.window.showInformationMessage('Orion Language Server reiniciado');
+            vscode.window.showInformationMessage('Orion language server restarted');
         }
     });
 
     const watchCmd = vscode.commands.registerCommand('orion-lang.watchFile', () => {
         const editor = vscode.window.activeTextEditor;
         if (!editor || !['.orx', '.or', '.orion'].some(e => editor.document.fileName.endsWith(e))) {
-            vscode.window.showErrorMessage('Abre un archivo Orion primero'); return;
+            vscode.window.showErrorMessage('Open an Orion file first'); return;
         }
         editor.document.save().then(() => startWatchMode(editor.document.fileName, getVmPath()));
     });
@@ -1593,7 +1763,7 @@ async function activate(context) {
         const editor = vscode.window.activeTextEditor;
         if (!editor) return;
         const selection = editor.document.getText(editor.selection);
-        if (!selection.trim()) { vscode.window.showWarningMessage('Selecciona código para enviar al REPL'); return; }
+        if (!selection.trim()) { vscode.window.showWarningMessage('Select some code to send to the REPL'); return; }
         let term = vscode.window.terminals.find(t => t.name === 'Orion REPL');
         if (!term) {
             term = vscode.window.createTerminal({ name: 'Orion REPL' });
@@ -1737,17 +1907,22 @@ async function activate(context) {
     });
 
     vscode.workspace.onDidChangeConfiguration(e => {
-        if (e.affectsConfiguration('orion')) vscode.window.showInformationMessage('Configuración de Orion actualizada');
+        if (e.affectsConfiguration('orion')) vscode.window.showInformationMessage('Orion settings updated');
     });
 
-    //    Test Explorer                    
+    //    Test Explorer
     setupTestExplorer(context, getVmPath);
+
+    // Fuerza la comprobación saltándose el intervalo diario y la versión omitida.
+    const updateCompilerCmd = vscode.commands.registerCommand(
+        'orion-lang.updateCompiler', () => checkCompilerUpdate(context, true));
 
     context.subscriptions.push(
         runOrion, restartCmd, watchCmd, stopWatchCmd,
         openReplCmd, sendToReplCmd, showRoutesCmd, showShapesCmd,
         previewThinkCmd, checkCmd,
         pkgMgrCmd, genDocsCmd, importGraphCmd, jupyterCmd,
+        updateCompilerCmd,
         codeLensProvider, symbolProvider,
         mainBar, watchStatusItem,
     );
@@ -1766,7 +1941,7 @@ async function activate(context) {
     );
     context.subscriptions.push(debugAdapterFactory);
 
-    vscode.window.showInformationMessage('Orion Language Support activado');
+    vscode.window.showInformationMessage('Orion language support activated');
 }
 
 function deactivate() {

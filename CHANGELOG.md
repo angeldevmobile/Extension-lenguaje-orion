@@ -2,6 +2,21 @@
 
 All notable changes to the "orion-lang" extension will be documented in this file.
 
+## [0.8.1] - 2026-07-26
+
+### Added
+- **The compiler now keeps itself up to date.** Since 0.8.0 the binary is downloaded separately into global storage, but nothing ever looked at it again: whoever downloaded it kept that version forever and received no later fixes. VS Code updates the extension from the Marketplace, but never that file. On activation the extension now compares the binary's version against the latest release and offers to update it (`Update` / `Not now` / `Skip this version`), at most once a day.
+- New command **`Orion: Update compiler`** to force the check at any time.
+- After an update the language server restarts. Completions are built from the builtins the compiler reports, so without a restart they would keep showing the previous version's surface.
+
+### Changed
+- Command titles and settings descriptions are now in English.
+- Fixed the code example in the README: it used `let` and `self.`, neither of which exists in Orion, so it failed at runtime.
+
+### Notes
+- If you set `orion.executablePath`, or have `orion` on your `PATH`, that compiler is yours and the extension leaves it alone.
+- The check never blocks startup and fails silently without a network connection. The manual command does report the outcome.
+
 ## [0.8.0] - 2026-07-25
 
 ### Changed

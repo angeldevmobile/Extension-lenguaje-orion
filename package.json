@@ -1,8 +1,8 @@
 {
   "name": "oriondev",
   "displayName": "Orion Language",
-  "description": "Soporte completo para el lenguaje de programación Orion: syntax highlighting, IntelliSense, diagnósticos reales del compilador, watch mode, test explorer, REPL, route explorer, shape diagram y más.",
-  "version": "0.8.0",
+  "description": "Full support for the Orion programming language: syntax highlighting, IntelliSense, real compiler diagnostics, watch mode, test explorer, REPL, route explorer, shape diagram and more.",
+  "version": "0.8.1",
   "publisher": "AngelZapata",
   "author": {
     "name": "Angel Zapata",
@@ -82,32 +82,32 @@
     "commands": [
       {
         "command": "orion-lang.runOrionFile",
-        "title": "Orion: Ejecutar archivo",
+        "title": "Orion: Run file",
         "icon": "$(play)"
       },
       {
         "command": "orion-lang.restartLanguageServer",
-        "title": "Orion: Reiniciar Language Server",
+        "title": "Orion: Restart language server",
         "icon": "$(refresh)"
       },
       {
         "command": "orion-lang.watchFile",
-        "title": "Orion: Iniciar Watch Mode",
+        "title": "Orion: Start watch mode",
         "icon": "$(eye)"
       },
       {
         "command": "orion-lang.stopWatch",
-        "title": "Orion: Detener Watch Mode",
+        "title": "Orion: Stop watch mode",
         "icon": "$(debug-stop)"
       },
       {
         "command": "orion-lang.openRepl",
-        "title": "Orion: Abrir REPL",
+        "title": "Orion: Open REPL",
         "icon": "$(terminal)"
       },
       {
         "command": "orion-lang.sendToRepl",
-        "title": "Orion: Enviar selección al REPL",
+        "title": "Orion: Send selection to REPL",
         "icon": "$(run)"
       },
       {
@@ -122,12 +122,12 @@
       },
       {
         "command": "orion-lang.checkFile",
-        "title": "Orion: Verificar archivo (compilador)",
+        "title": "Orion: Check file (compiler)",
         "icon": "$(check)"
       },
       {
         "command": "orion-lang.previewThink",
-        "title": "Orion: Ejecutar think/sense",
+        "title": "Orion: Run think/sense",
         "icon": "$(sparkle)"
       },
       {
@@ -137,7 +137,7 @@
       },
       {
         "command": "orion-lang.generateDocs",
-        "title": "Orion: Generar Documentación",
+        "title": "Orion: Generate documentation",
         "icon": "$(book)"
       },
       {
@@ -147,8 +147,13 @@
       },
       {
         "command": "orion-lang.runSelectionJupyter",
-        "title": "Orion: Ejecutar Selección (Interactivo)",
+        "title": "Orion: Run selection (interactive)",
         "icon": "$(run-above)"
+      },
+      {
+        "command": "orion-lang.updateCompiler",
+        "title": "Orion: Update compiler",
+        "icon": "$(cloud-download)"
       }
     ],
     "menus": {
@@ -323,12 +328,12 @@
             "properties": {
               "program": {
                 "type": "string",
-                "description": "Archivo .orx a depurar.",
+                "description": "The .orx file to debug.",
                 "default": "${file}"
               },
               "stopOnEntry": {
                 "type": "boolean",
-                "description": "Pausar automáticamente en la primera línea.",
+                "description": "Automatically pause on the first line.",
                 "default": true
               }
             }
@@ -346,7 +351,7 @@
         "configurationSnippets": [
           {
             "label": "Orion: Debug archivo actual",
-            "description": "Depurar el archivo .orx activo",
+            "description": "Debug the active .orx file",
             "body": {
               "type": "orion",
               "request": "launch",
@@ -365,27 +370,27 @@
         "orion.executablePath": {
           "type": "string",
           "default": "",
-          "description": "Ruta al ejecutable orion.exe (orion-vm/target/release/orion.exe). Si está vacío, se detecta automáticamente."
+          "description": "Path to the orion executable. Leave it empty to detect it automatically, or to use the copy the extension downloads. When set, the extension never updates that binary for you."
         },
         "orion.enableDiagnostics": {
           "type": "boolean",
           "default": true,
-          "description": "Habilitar diagnósticos de sintaxis y semántica en tiempo real (LSP)."
+          "description": "Enable real-time syntax and semantic diagnostics (LSP)."
         },
         "orion.enableCompilerDiagnostics": {
           "type": "boolean",
           "default": true,
-          "description": "Ejecutar orion --check al guardar para mostrar errores reales del compilador Rust en el panel de Problemas."
+          "description": "Run orion check on save to show real compiler errors in the Problems panel."
         },
         "orion.enableInlayHints": {
           "type": "boolean",
           "default": true,
-          "description": "Mostrar inlay hints de tipos inferidos inline (x: int, resultado: string)."
+          "description": "Show inlay hints with inferred types."
         },
         "orion.maxProblems": {
           "type": "number",
           "default": 100,
-          "description": "Número máximo de problemas reportados por el servidor."
+          "description": "Maximum number of problems reported by the server."
         },
         "orion.trace.server": {
           "scope": "window",
@@ -396,7 +401,7 @@
             "verbose"
           ],
           "default": "off",
-          "description": "Traza la comunicación entre VS Code y el Orion Language Server."
+          "description": "Trace the communication between VS Code and the Orion language server."
         }
       }
     }
