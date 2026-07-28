@@ -13,10 +13,10 @@
     "description": "Sentencia condicional. No requiere paréntesis.",
     "example": "if edad > 18 {\n  show \"mayor de edad\"\n} else {\n  show \"menor\"\n}"
   },
-  "elsif": {
-    "syntax": "if cond1 {\n  ...\n} elsif cond2 {\n  ...\n} else {\n  ...\n}",
-    "description": "Rama adicional de un if. Se escribe 'elsif' (sin 'e' al final).",
-    "example": "if x > 0 {\n  show \"positivo\"\n} elsif x < 0 {\n  show \"negativo\"\n} else {\n  show \"cero\"\n}"
+  "else if": {
+    "syntax": "if cond1 {\n  ...\n} else if cond2 {\n  ...\n} else {\n  ...\n}",
+    "description": "Rama intermedia de un if. Son dos tokens, 'else if'; no existe la keyword 'elsif'.",
+    "example": "if x > 0 {\n  show \"positivo\"\n} else if x < 0 {\n  show \"negativo\"\n} else {\n  show \"cero\"\n}"
   },
   "for": {
     "syntax": "for item in lista {\n  -- body\n}\n\nfor i in 0..10 {\n  -- rango\n}",
@@ -29,9 +29,9 @@
     "example": "while x > 0 {\n  x = x - 1\n}"
   },
   "match": {
-    "syntax": "match valor {\n  caso1 => { ... }\n  caso2 => { ... }\n}",
-    "description": "Pattern matching — como switch pero más potente.",
-    "example": "match estado {\n  \"ok\" => { show \"todo bien\" }\n  \"error\" => { show \"fallo\" }\n}"
+    "syntax": "match valor {\n  caso1 { ... }\n  caso2 { ... }\n  _ { ... }\n}",
+    "description": "Statement de ramas. Cada brazo es 'patron { bloque }': no lleva flecha '=>' y el match no se puede asignar a una variable.",
+    "example": "match estado {\n  \"ok\"    { show \"todo bien\" }\n  \"error\" { show \"fallo\" }\n}"
   },
   "return": {
     "syntax": "return valor",
@@ -52,19 +52,19 @@
     "example": "use fs\nuse json as j"
   },
   "const": {
-    "syntax": "const NOMBRE = valor\nconst NOMBRE: tipo = valor",
-    "description": "Declara una constante inmutable.",
-    "example": "const PI = 3.14159\nconst MAX: int = 100"
+    "syntax": "const NOMBRE = valor",
+    "description": "Constante. No admite anotacion de tipo ni punto y coma.",
+    "example": "const PI = 3.14159\nconst MAX = 100"
   },
   "shape": {
-    "syntax": "shape NombreShape {\n  campo: tipo\n  on_create(params) {\n    -- constructor\n  }\n  act metodo() {\n    -- método\n  }\n}",
-    "description": "Define un tipo de dato con campos y métodos (equivalente a clase).",
-    "example": "shape Persona {\n  nombre: string\n  edad: int\n  on_create(n, e) {\n    self.nombre = n\n    self.edad = e\n  }\n  act saludar() {\n    show \"Hola, soy \" + self.nombre\n  }\n}"
+    "syntax": "shape NombreShape {\n  campo: tipo = valor_por_defecto\n  on_create(params) {\n    me.campo = params\n  }\n  act metodo() {\n    -- me.campo o campo a secas\n  }\n}",
+    "description": "Define un tipo con campos y metodos. La autorreferencia es 'me', no 'self': 'self' no existe en Orion. Dentro del shape tambien se puede usar el campo sin prefijo.",
+    "example": "shape Persona {\n  nombre: string = \"\"\n  edad: int = 0\n  on_create(n, e) {\n    me.nombre = n\n    me.edad = e\n  }\n  act saludar() {\n    show \"Hola, soy \" + me.nombre\n  }\n}"
   },
   "act": {
-    "syntax": "act nombre(params) {\n  -- cuerpo del método\n}",
-    "description": "Define un método dentro de un shape. Se usa 'self' para acceder a campos.",
-    "example": "act area() {\n  return self.ancho * self.alto\n}"
+    "syntax": "act nombre(params) {\n  -- cuerpo del metodo\n}",
+    "description": "Define un metodo dentro de un shape. Para los campos usa 'me.campo' o el nombre a secas; 'self' no existe.",
+    "example": "act area() {\n  return me.ancho * me.alto\n}"
   },
   "attempt": {
     "syntax": "attempt {\n  -- código que puede fallar\n} handle err {\n  show err\n}",
@@ -77,8 +77,8 @@
   },
   "think": {
     "syntax": "think \"prompt de IA\"",
-    "description": "Llama a una IA (Claude/OpenAI) directamente desde el código.",
-    "example": "respuesta = think \"¿Cuál es la capital de Francia?\"\nshow respuesta"
+    "description": "Statement de IA nativa: no devuelve valor, asi que no se asigna. Llama a un proveedor externo y necesita API key.",
+    "example": "think \"Resume este texto en 3 puntos\""
   },
   "show": {
     "syntax": "show valor\nshow \"texto ${variable}\"",
@@ -86,14 +86,14 @@
     "example": "show \"Hola mundo\"\nshow 42\nshow \"Resultado: ${x + y}\""
   },
   "int": {
-    "syntax": "x: int = 10",
-    "description": "Tipo entero. Se usa como anotación de tipo: nombre: int = valor.",
-    "example": "edad: int = 25"
+    "syntax": "int(valor)",
+    "description": "Convierte un valor a entero.",
+    "example": "int(\"42\")   -- 42\nint(3.9)    -- 3\nint(yes)    -- 1"
   },
   "float": {
-    "syntax": "y: float = 3.14",
-    "description": "Tipo de punto flotante.",
-    "example": "precio: float = 9.99"
+    "syntax": "float(valor)",
+    "description": "Convierte un valor a punto flotante.",
+    "example": "float(\"3.14\")  -- 3.14\nfloat(10)      -- 10.0"
   },
   "string": {
     "syntax": "s: string = \"Hola\"",
@@ -101,9 +101,9 @@
     "example": "nombre: string = \"Orion\"\nshow \"Lenguaje: ${nombre}\""
   },
   "bool": {
-    "syntax": "flag: bool = yes",
-    "description": "Tipo booleano. Los literales son 'yes' y 'no' (no true/false).",
-    "example": "activo: bool = yes\nif activo {\n  show \"está activo\"\n}"
+    "syntax": "bool(valor)",
+    "description": "Convierte un valor a booleano. Retorna no para 0, \"\", [], {} y null.",
+    "example": "bool(1)    -- yes\nbool(0)    -- no\nbool(\"\")   -- no"
   },
   "list": {
     "syntax": "nums: list = [1, 2, 3]",
@@ -138,21 +138,6 @@
     "syntax": "str(valor)",
     "description": "Convierte cualquier valor a string.",
     "example": "str(42)     -- \"42\"\nstr(3.14)   -- \"3.14\"\nstr(yes)    -- \"true\""
-  },
-  "int": {
-    "syntax": "int(valor)",
-    "description": "Convierte un valor a entero.",
-    "example": "int(\"42\")   -- 42\nint(3.9)    -- 3\nint(yes)    -- 1"
-  },
-  "float": {
-    "syntax": "float(valor)",
-    "description": "Convierte un valor a punto flotante.",
-    "example": "float(\"3.14\")  -- 3.14\nfloat(10)      -- 10.0"
-  },
-  "bool": {
-    "syntax": "bool(valor)",
-    "description": "Convierte un valor a booleano. Retorna no para 0, \"\", [], {} y null.",
-    "example": "bool(1)    -- yes\nbool(0)    -- no\nbool(\"\")   -- no"
   },
   "range": {
     "syntax": "range(fin)\nrange(inicio, fin)\nrange(inicio, fin, paso)",
@@ -409,35 +394,35 @@
     "example": "is_dir(\"src\")"
   },
   "read": {
-    "syntax": "read(path, binary = false)",
-    "description": "Reads the content of a file.",
+    "syntax": "read \"ruta\" -> variable",
+    "description": "Statement que lee un archivo y lo enlaza a una variable con la flecha '->'. No es una funcion.",
     "params": {
       "path": "File path.",
       "binary": "Read as binary (default: false)."
     },
     "returns": "File content as string or bytes.",
-    "example": "read(\"notes.txt\")"
+    "example": "read \"notes.txt\" -> contenido\nshow contenido"
   },
   "write": {
-    "syntax": "write(path, content, binary = false)",
-    "description": "Writes content to a file (overwrites).",
+    "syntax": "write \"ruta\" with contenido",
+    "description": "Statement que escribe un archivo. No es una funcion: usa la palabra 'with'.",
     "params": {
       "path": "File path.",
       "content": "Content to write.",
       "binary": "Write as binary (default: false)."
     },
     "returns": "None.",
-    "example": "write(\"output.txt\", \"Hello!\")"
+    "example": "write \"output.txt\" with \"Hello!\""
   },
   "append": {
-    "syntax": "append(path, content)",
-    "description": "Appends text to the end of a file.",
+    "syntax": "append \"ruta\" with contenido",
+    "description": "Statement que anade al final de un archivo.",
     "params": {
       "path": "File path.",
       "content": "Text to append."
     },
     "returns": "None.",
-    "example": "append(\"log.txt\", \"New entry\\n\")"
+    "example": "append \"log.txt\" with \"Nueva entrada\""
   },
   "copy": {
     "syntax": "copy(src, dst, overwrite = true)",
@@ -661,23 +646,23 @@
     "example": "emit(\"out.json\", obj)"
   },
   "parse": {
-    "syntax": "parse(raw)",
-    "description": "Transmutes a raw JSON string into a live Orion object.",
+    "syntax": "json.parse(texto)",
+    "description": "Convierte un string JSON en valor de Orion. Las comillas simples son literales de caracter, hay que usar dobles escapadas.",
     "params": {
       "raw": "Raw JSON string."
     },
     "returns": "Parsed JSON object.",
-    "example": "parse('{\"a\": 1}')"
+    "example": "use \"json\"\nobj = json.parse(\"{\\\"a\\\": 1}\")"
   },
   "forge": {
-    "syntax": "forge(obj, beauty = false)",
-    "description": "Forges a JSON string from an Orion object.",
+    "syntax": "json.forge(valor)",
+    "description": "Serializa un valor a string JSON. Las funciones de modulo solo aceptan argumentos posicionales.",
     "params": {
       "obj": "Object to serialize.",
       "beauty": "Pretty print (default: false)."
     },
     "returns": "JSON string.",
-    "example": "forge(obj, beauty = true)"
+    "example": "use \"json\"\ntexto = json.forge({\"a\": 1})"
   },
   "fuse": {
     "syntax": "fuse(...objs)",
@@ -719,14 +704,14 @@
     "example": "shiftmap(old, new)"
   },
   "filter_by": {
-    "syntax": "filter_by(items, condition)",
-    "description": "Filters a list of JSON objects using a lambda condition.",
+    "syntax": "filter_by(items, condicion)",
+    "description": "Filtra una lista con una lambda de flecha. Orion no tiene 'lambda x:' como Python.",
     "params": {
       "items": "List of objects.",
       "condition": "Lambda function."
     },
     "returns": "Filtered list.",
-    "example": "filter_by(users, lambda x: x[\"active\"])"
+    "example": "activos = filter_by(usuarios, u => u[\"activo\"])"
   },
   "extract": {
     "syntax": "extract(obj, fields)",
@@ -837,8 +822,8 @@
     "example": "reach(\"https://api.example.com/data\")"
   },
   "transmit": {
-    "syntax": "transmit(url, data = null, json_data = null, headers = null)",
-    "description": "Transmits data to a URL with HTTP POST.",
+    "syntax": "net.post(url, datos)",
+    "description": "Envia datos por HTTP. Los argumentos son posicionales: los nombrados solo valen en funciones que defines tu.",
     "params": {
       "url": "Target URL.",
       "data": "Form data to send (optional).",
@@ -846,7 +831,7 @@
       "headers": "HTTP headers (optional)."
     },
     "returns": "Dictionary with status, body, json, and headers.",
-    "example": "transmit(\"https://api.example.com/post\", json_data={\"a\":1})"
+    "example": "use \"net\"\nr = net.post(\"https://api.example.com/post\", {\"a\": 1})"
   },
   "stream": {
     "syntax": "stream(url, headers = null, chunk_size = 1024)",
@@ -941,5 +926,10 @@
   "json": {
     "syntax": "use json",
     "description": "Orion standard module for JSON manipulation."
+  },
+  "me": {
+    "syntax": "me.campo",
+    "description": "Autorreferencia dentro de un shape, equivalente a 'this' o 'self' de otros lenguajes. En Orion se llama 'me'. Los campos tambien se pueden usar sin prefijo.",
+    "example": "shape Caja {\n  ancho: int = 0\n  on_create(a) { me.ancho = a }\n  act doble() { return me.ancho * 2 }\n}"
   }
 }

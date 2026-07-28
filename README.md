@@ -179,7 +179,7 @@ Open any `.orx` file and a row of one click actions appears in the editor title 
 * Primitives: `int`, `float`, `string`, `bool`, `null`
 * Collections: `list`, `dict` with full indexing
 * String interpolation: `"Hello ${name}!"`
-* Control flow: `if / elsif / else`, `while`, `for..in`, `match`
+* Control flow: `if / else if / else`, `while`, `for..in`, `match`
 * Functions, lambdas, closures
 * OOP: `shape` + `act` + `on_create` + `using` (composition)
 * Error handling: `attempt / handle`

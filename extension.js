@@ -752,7 +752,7 @@ function showRouteExplorer(context) {
 function parseShapes(text) {
     const shapes = {};
     const lines = text.split(/\r?\n/);
-    const BLOCK_KW = new Set(['fn','act','if','else','elsif','while','for','match','attempt','handle','using','on_create','on_event','on_error']);
+    const BLOCK_KW = new Set(['fn','act','if','else','while','for','match','attempt','handle','using','on_create','on_event','on_error']);
     let i = 0;
     while (i < lines.length) {
         const m = lines[i].match(/^shape\s+([A-Za-z_]\w*)/);
@@ -1074,7 +1074,10 @@ function computeComplexity(lines, startLine) {
         if (!started) { if (t.endsWith('{')) { depth = 1; started = true; } continue; }
         lineCount++;
         if (/^if\b/.test(t))     { complexity++; }
-        if (/^elsif\b/.test(t))  { complexity++; branches++; }
+        // La rama intermedia es `else if`, y en la práctica va pegada al cierre
+        // del bloque anterior: `} else if cond {`. Un patrón anclado a `^elsif`
+        // no coincidía nunca, así que estas ramas no contaban para la métrica.
+        if (/(^|\})\s*else\s+if\b/.test(t)) { complexity++; branches++; }
         if (/^while\b/.test(t))  { complexity++; }
         if (/^for\b/.test(t))    { complexity++; }
         if (/^\w.*=>\s*\{?$/.test(t)) { complexity++; branches++; } // match arm

@@ -2,6 +2,16 @@
 
 All notable changes to the "orion-lang" extension will be documented in this file.
 
+## [0.8.2] - 2026-07-27
+
+### Fixed
+- **The snippets were not Orion.** 54 of 94 did not compile, and not because of typos: they used `let`, `//` comments, `struct`, `enum`, `trait`, `interface`, `Vec::new()`, `Option<T>`, `Result<T,E>`, `#[test]`, `assert_eq!`, `|x|` closures, ternaries, `do while`, `foreach`, C-style `for (i = 0; i < n; i++)` and `import { a } from "b"`. That is Rust and JavaScript, not Orion. A snippet is not read, it is **inserted**: typing `for` and Tab produced a C-style loop that fails to compile. The file was rebuilt from scratch with 42 snippets, every one of them verified against the compiler.
+- **`docs/docs.json`** taught `self` for shape fields, which does not exist and fails with `Variable 'self' no definida`. Orion's self-reference is **`me`**, and fields also work with no prefix at all. Also fixed: `match` documented with `=>` arrows (arms are `pattern { block }`), `const` with a type annotation (not supported), `think` shown as an expression (it is a statement), `read`/`write`/`append` shown as function calls (they are statements: `read "path" -> var`, `write "path" with value`), a Python `lambda x:` and named arguments on module functions, which only accept positional ones.
+- The `elsif` keyword is gone from the README, the hover docs and the complexity counter. The middle branch is `else if`, two tokens.
+
+### Added
+- `npm run check-snippets` compiles every snippet and every `docs.json` example with the real compiler, and fails the build if any breaks. This is what should have existed before shipping a snippet file.
+
 ## [0.8.1] - 2026-07-26
 
 ### Added

@@ -2,887 +2,280 @@
   "shape basic": {
     "prefix": "shape",
     "body": [
-      "shape ${1:Nombre} {",
-      "    ${2:campo}: ${3:string} = ${4:\"\"}",
+      "shape ${1:Name} {",
+      "    ${2:field}: ${3:string} = ${4:\"\"}",
       "",
-      "    on_create(${5:param}) {",
-      "        ${2:campo} = ${5:param}",
+      "    on_create(${5:value}) {",
+      "        ${2:field} = ${5:value}",
       "    }",
       "",
-      "    act ${6:metodo}() {",
+      "    act ${6:method}() {",
       "        $0",
       "    }",
       "}"
     ],
-    "description": "Shape básico con on_create y un act"
+    "description": "Shape with on_create and an act"
   },
   "shape with using": {
     "prefix": "shapeu",
     "body": [
-      "shape ${1:Nombre} {",
+      "shape ${1:Name} {",
       "    using ${2:Base}",
-      "    ${3:campo}: ${4:string} = ${5:\"\"}",
+      "    ${3:field}: ${4:string} = ${5:\"\"}",
       "",
-      "    on_create(${6:params}) {",
-      "        $0",
+      "    on_create(${6:value}) {",
+      "        ${3:field} = ${6:value}",
       "    }",
       "}"
     ],
-    "description": "Shape con composición using"
-  },
-  "shape fields only": {
-    "prefix": "shapef",
-    "body": [
-      "shape ${1:Nombre} {",
-      "    ${2:campo1}: ${3:string} = ${4:\"\"}",
-      "    ${5:campo2}: ${6:int}    = ${7:0}",
-      "}"
-    ],
-    "description": "Shape solo con campos (sin on_create)"
+    "description": "Shape composed from another with using"
   },
   "act declaration": {
     "prefix": "act",
-    "body": [
-      "act ${1:nombre}(${2:params}) {",
-      "    $0",
-      "}"
-    ],
-    "description": "Declaración de act (método de shape)"
+    "body": ["act ${1:name}(${2:params}) {", "    $0", "}"],
+    "description": "Method inside a shape. Fields are used directly, with no self prefix"
   },
-  "act with return": {
+  "act with return type": {
     "prefix": "actr",
-    "body": [
-      "act ${1:nombre}(${2:params}) -> ${3:string} {",
-      "    return $0",
-      "}"
-    ],
-    "description": "Act con tipo de retorno"
+    "body": ["act ${1:name}(${2:params}) -> ${3:string} {", "    return $0", "}"],
+    "description": "Shape method with a return type"
   },
-  "on_create block": {
+  "on_create": {
     "prefix": "oncreate",
-    "body": [
-      "on_create(${1:params}) {",
-      "    $0",
-      "}"
-    ],
-    "description": "Bloque on_create de un shape"
+    "body": ["on_create(${1:params}) {", "    $0", "}"],
+    "description": "Shape constructor"
   },
-  "is type check": {
+  "is check": {
     "prefix": "is",
-    "body": [
-      "if ${1:variable} is ${2:Shape} {",
-      "    $0",
-      "}"
-    ],
-    "description": "Verificación de tipo con is"
-  },
-  "typed variable": {
-    "prefix": "tvar",
-    "body": [
-      "${1:nombre}: ${2:string} = ${3:\"\"}"
-    ],
-    "description": "Variable con type hint"
-  },
-  "typed function": {
-    "prefix": "fnt",
-    "body": [
-      "fn ${1:nombre}(${2:param}: ${3:int}) -> ${4:int} {",
-      "    return $0",
-      "}"
-    ],
-    "description": "Función con type hints"
-  },
-  "main function": {
-    "prefix": "main",
-    "body": [
-      "fn main() {",
-      "    $0",
-      "}"
-    ],
-    "description": "Define la función principal del programa"
+    "body": ["if ${1:value} is ${2:Shape} {", "    $0", "}"],
+    "description": "Shape type check"
   },
   "function": {
     "prefix": "fn",
-    "body": [
-      "fn ${1:nombre}(${2:parametros}) -> ${3:void} {",
-      "    $0",
-      "}"
-    ],
-    "description": "Crea una función"
+    "body": ["fn ${1:name}(${2:params}) {", "    $0", "}"],
+    "description": "Function"
   },
-  "function with return": {
-    "prefix": "fnr",
-    "body": [
-      "fn ${1:nombre}(${2:parametros}) -> ${3:int} {",
-      "    return ${4:valor};",
-      "}"
-    ],
-    "description": "Función que retorna un valor"
+  "function typed": {
+    "prefix": "fnt",
+    "body": ["fn ${1:name}(${2:a}: ${3:int}) -> ${4:int} {", "    return $0", "}"],
+    "description": "Function with type hints"
   },
   "async function": {
     "prefix": "fna",
-    "body": [
-      "async fn ${1:nombre}(${2:parametros}) -> ${3:Future<int>} {",
-      "    await ${4:operacion_asincrona}();",
-      "    return ${5:valor};",
-      "}"
-    ],
-    "description": "Función asíncrona"
+    "body": ["async fn ${1:name}(${2:params}) {", "    return $0", "}"],
+    "description": "Async function, called with await"
   },
-  "generic function": {
-    "prefix": "fng",
-    "body": [
-      "fn ${1:nombre}<T>(${2:param}: T) -> T {",
-      "    return ${3:param};",
-      "}"
-    ],
-    "description": "Función genérica con tipos"
-  },
-  "lambda": {
+  "lambda block": {
     "prefix": "lambda",
-    "body": [
-      "let ${1:f} = (${2:param}) -> ${3:int} {",
-      "    return ${4:valor};",
-      "}"
-    ],
-    "description": "Función anónima (lambda)"
+    "body": ["${1:f} = fn(${2:x}) { $0 }"],
+    "description": "Anonymous function. With fn the body must be a block"
   },
-  "closure": {
-    "prefix": "closure",
-    "body": [
-      "let ${1:closure} = |${2:param}| -> ${3:int} {",
-      "    return ${4:valor};",
-      "};"
-    ],
-    "description": "Closure con captura de variables"
+  "lambda arrow": {
+    "prefix": "arrow",
+    "body": ["${1:f} = ${2:x} => $0"],
+    "description": "Arrow lambda. Body may be an expression or a block. Never write fn before it"
   },
-
-  "if statement": {
+  "if": {
     "prefix": "if",
-    "body": [
-      "if (${1:condicion}) {",
-      "    $0",
-      "}"
-    ],
-    "description": "Estructura if simple"
+    "body": ["if ${1:condition} {", "    $0", "}"],
+    "description": "if. No parentheses around the condition"
   },
-  "if else statement": {
+  "if else": {
     "prefix": "ife",
-    "body": [
-      "if (${1:condicion}) {",
-      "    ${2:// código verdadero}",
-      "} else {",
-      "    ${3:// código falso}",
-      "}"
-    ],
-    "description": "Estructura if/else completa"
+    "body": ["if ${1:condition} {", "    $2", "} else {", "    $0", "}"],
+    "description": "if / else"
   },
-  "if else if chain": {
+  "if else if": {
     "prefix": "ifeif",
     "body": [
-      "if (${1:condicion1}) {",
-      "    ${2:// código 1}",
-      "} else if (${3:condicion2}) {",
-      "    ${4:// código 2}",
+      "if ${1:cond1} {",
+      "    $2",
+      "} else if ${3:cond2} {",
+      "    $4",
       "} else {",
-      "    ${5:// código por defecto}",
+      "    $0",
       "}"
     ],
-    "description": "Cadena if/else if/else"
+    "description": "if / else if / else. The middle branch is two words; there is no elsif"
   },
-  "ternary operator": {
-    "prefix": "tern",
-    "body": [
-      "${1:variable} = ${2:condicion} ? ${3:valor_true} : ${4:valor_false};"
-    ],
-    "description": "Operador ternario"
+  "while": {
+    "prefix": "while",
+    "body": ["while ${1:condition} {", "    $0", "}"],
+    "description": "while loop"
   },
-  "guard clause": {
-    "prefix": "guard",
-    "body": [
-      "if (!${1:condicion}) {",
-      "    return ${2:valor_error};",
-      "}"
-    ],
-    "description": "Cláusula de guardia"
-  },
-
-  "for loop": {
+  "for in": {
     "prefix": "for",
-    "body": [
-      "for (${1:i} = 0; ${1:i} < ${2:limite}; ${1:i}++) {",
-      "    $0",
-      "}"
-    ],
-    "description": "Bucle for clásico"
-  },
-  "for in loop": {
-    "prefix": "forin",
-    "body": [
-      "for (${1:elemento} in ${2:coleccion}) {",
-      "    $0",
-      "}"
-    ],
-    "description": "Bucle for..in para iterables"
+    "body": ["for ${1:item} in ${2:collection} {", "    $0", "}"],
+    "description": "Iterate a list or a string"
   },
   "for range": {
     "prefix": "forr",
-    "body": [
-      "for (${1:i} in 0..${2:limite}) {",
-      "    $0",
-      "}"
-    ],
-    "description": "Bucle for con rango"
+    "body": ["for ${1:i} in ${2:0}..${3:10} {", "    $0", "}"],
+    "description": "Range loop. Half-open: 0..10 covers 0 through 9"
   },
-  "while loop": {
-    "prefix": "while",
-    "body": [
-      "while (${1:condicion}) {",
-      "    $0",
-      "}"
-    ],
-    "description": "Bucle while"
-  },
-  "do while loop": {
-    "prefix": "dowhile",
-    "body": [
-      "do {",
-      "    $0",
-      "} while (${1:condicion});"
-    ],
-    "description": "Bucle do-while"
-  },
-  "foreach loop": {
-    "prefix": "foreach",
-    "body": [
-      "foreach (${1:item} in ${2:coleccion}) {",
-      "    $0",
-      "}"
-    ],
-    "description": "Bucle foreach"
-  },
-  "loop infinito": {
-    "prefix": "loop",
-    "body": [
-      "loop {",
-      "    ${1:// código}",
-      "    if (${2:condicion_salida}) {",
-      "        break;",
-      "    }",
-      "}"
-    ],
-    "description": "Bucle infinito con break"
-  },
-
-  "match expression": {
+  "match": {
     "prefix": "match",
     "body": [
-      "match (${1:variable}) {",
-      "    case ${2:patron1}: {",
-      "        ${3:// código}",
-      "    }",
-      "    case ${4:patron2}: {",
-      "        ${5:// código}",
-      "    }",
-      "    default: {",
-      "        ${6:// código por defecto}",
-      "    }",
+      "match ${1:value} {",
+      "    ${2:1} { $3 }",
+      "    _ { $0 }",
       "}"
     ],
-    "description": "Expresión match/switch"
+    "description": "match statement. Arms are pattern { block }, with no arrow, and it cannot be assigned"
   },
-  "match with guard": {
-    "prefix": "matchg",
-    "body": [
-      "match (${1:variable}) {",
-      "    case ${2:patron} if (${3:condicion}): {",
-      "        ${4:// código}",
-      "    }",
-      "    default: {",
-      "        ${5:// código por defecto}",
-      "    }",
-      "}"
-    ],
-    "description": "Match con guards"
+  "attempt handle": {
+    "prefix": "attempt",
+    "body": ["attempt {", "    $1", "} handle ${2:err} {", "    show \"Error: \" + ${2:err}", "}"],
+    "description": "Error handling. Orion has no try/catch"
   },
-  "destructuring match": {
-    "prefix": "matchd",
-    "body": [
-      "match (${1:tupla}) {",
-      "    case (${2:a}, ${3:b}): {",
-      "        ${4:// usar a y b}",
-      "    }",
-      "    default: {",
-      "        ${5:// otros casos}",
-      "    }",
-      "}"
-    ],
-    "description": "Match con destructuring"
-  },
-
-  "variable declaration": {
-    "prefix": "var",
-    "body": [
-      "${1:int} ${2:nombre} = ${3:valor};"
-    ],
-    "description": "Declaración de variable tipada"
-  },
-  "let declaration": {
-    "prefix": "let",
-    "body": [
-      "let ${1:nombre}: ${2:int} = ${3:valor};"
-    ],
-    "description": "Declaración inmutable con let"
-  },
-  "let auto": {
-    "prefix": "leta",
-    "body": [
-      "let ${1:nombre} = ${2:valor};"
-    ],
-    "description": "Let con inferencia de tipo"
-  },
-  "mutable variable": {
-    "prefix": "mut",
-    "body": [
-      "let mut ${1:nombre}: ${2:int} = ${3:valor};"
-    ],
-    "description": "Variable mutable"
-  },
-  "const declaration": {
+  "constant": {
     "prefix": "const",
-    "body": [
-      "const ${1:NOMBRE}: ${2:int} = ${3:valor};"
-    ],
-    "description": "Constante global"
+    "body": ["const ${1:NAME} = ${0:value}"],
+    "description": "Constant. No type annotation and no semicolon"
   },
-  "static variable": {
-    "prefix": "static",
-    "body": [
-      "static ${1:NOMBRE}: ${2:int} = ${3:valor};"
-    ],
-    "description": "Variable estática"
+  "typed variable": {
+    "prefix": "tvar",
+    "body": ["${1:name}: ${2:string} = ${0:\"\"}"],
+    "description": "Variable with a type hint. Assignment declares it; there is no let"
   },
-
-  "array declaration": {
-    "prefix": "array",
-    "body": [
-      "let ${1:array}: [${2:int}] = [${3:1}, ${4:2}, ${5:3}];"
-    ],
-    "description": "Declaración de array"
+  "list": {
+    "prefix": "list",
+    "body": ["${1:items} = [${0:1, 2, 3}]"],
+    "description": "List literal"
   },
-  "dynamic array": {
-    "prefix": "vec",
-    "body": [
-      "let ${1:vector}: Vec<${2:int}> = Vec::new();"
-    ],
-    "description": "Vector dinámico"
+  "dict": {
+    "prefix": "dict",
+    "body": ["${1:data} = {\"${2:key}\": ${0:\"value\"}}"],
+    "description": "Dict literal"
   },
-  "map declaration": {
-    "prefix": "map",
-    "body": [
-      "let ${1:mapa}: Map<${2:string}, ${3:int}> = {",
-      "    \"${4:clave1}\": ${5:valor1},",
-      "    \"${6:clave2}\": ${7:valor2}",
-      "};"
-    ],
-    "description": "Mapa/diccionario"
-  },
-  "hashmap": {
-    "prefix": "hashmap",
-    "body": [
-      "let ${1:map}: HashMap<${2:string}, ${3:int}> = HashMap::new();"
-    ],
-    "description": "HashMap"
-  },
-  "set declaration": {
-    "prefix": "set",
-    "body": [
-      "let ${1:conjunto}: Set<${2:int}> = {${3:1}, ${4:2}, ${5:3}};"
-    ],
-    "description": "Conjunto/Set"
-  },
-  "tuple": {
-    "prefix": "tuple",
-    "body": [
-      "let ${1:tupla}: (${2:int}, ${3:string}) = (${4:valor1}, ${5:\"valor2\"});"
-    ],
-    "description": "Tupla"
-  },
-  "option type": {
-    "prefix": "option",
-    "body": [
-      "let ${1:opcional}: Option<${2:int}> = Some(${3:valor});"
-    ],
-    "description": "Tipo opcional"
-  },
-  "result type": {
-    "prefix": "result",
-    "body": [
-      "let ${1:resultado}: Result<${2:int}, ${3:string}> = Ok(${4:valor});"
-    ],
-    "description": "Tipo resultado para manejo de errores"
-  },
-
-  "struct": {
-    "prefix": "struct",
-    "body": [
-      "struct ${1:Nombre} {",
-      "    ${2:campo1}: ${3:int},",
-      "    ${4:campo2}: ${5:string}",
-      "}"
-    ],
-    "description": "Definición de estructura"
-  },
-  "struct with methods": {
-    "prefix": "structm",
-    "body": [
-      "struct ${1:Nombre} {",
-      "    ${2:campo}: ${3:int}",
-      "}",
-      "",
-      "impl ${1:Nombre} {",
-      "    fn new(${2:campo}: ${3:int}) -> Self {",
-      "        return Self { ${2:campo} };",
-      "    }",
-      "",
-      "    fn ${4:metodo}(&self) -> ${5:int} {",
-      "        return self.${2:campo};",
-      "    }",
-      "}"
-    ],
-    "description": "Estructura con métodos"
-  },
-  "enum": {
-    "prefix": "enum",
-    "body": [
-      "enum ${1:Nombre} {",
-      "    ${2:Variante1},",
-      "    ${3:Variante2}(${4:int}),",
-      "    ${5:Variante3} { ${6:campo}: ${7:string} }",
-      "}"
-    ],
-    "description": "Enumeración con variantes"
-  },
-  "union": {
-    "prefix": "union",
-    "body": [
-      "union ${1:Nombre} {",
-      "    ${2:campo1}: ${3:int},",
-      "    ${4:campo2}: ${5:float}",
-      "}"
-    ],
-    "description": "Unión de tipos"
-  },
-  "trait": {
-    "prefix": "trait",
-    "body": [
-      "trait ${1:Nombre} {",
-      "    fn ${2:metodo}(&self) -> ${3:int};",
-      "",
-      "    fn ${4:metodo_default}(&self) -> ${5:string} {",
-      "        return \"${6:valor_por_defecto}\";",
-      "    }",
-      "}"
-    ],
-    "description": "Definición de trait/interfaz"
-  },
-  "interface": {
-    "prefix": "interface",
-    "body": [
-      "interface ${1:Nombre} {",
-      "    fn ${2:metodo}(${3:parametros}) -> ${4:tipo};",
-      "}"
-    ],
-    "description": "Definición de interfaz"
-  },
-  "type alias": {
-    "prefix": "type",
-    "body": [
-      "type ${1:NuevoTipo} = ${2:TipoExistente};"
-    ],
-    "description": "Alias de tipo"
-  },
-  "generic type": {
-    "prefix": "generic",
-    "body": [
-      "struct ${1:Nombre}<T> {",
-      "    ${2:valor}: T",
-      "}"
-    ],
-    "description": "Tipo genérico"
-  },
-
-  "try catch": {
-    "prefix": "try",
-    "body": [
-      "try {",
-      "    ${1:// código que puede fallar}",
-      "} catch (${2:error}: ${3:ErrorType}) {",
-      "    ${4:// manejo del error}",
-      "}"
-    ],
-    "description": "Manejo de errores try/catch"
-  },
-  "try catch finally": {
-    "prefix": "tryf",
-    "body": [
-      "try {",
-      "    ${1:// código}",
-      "} catch (${2:error}: ${3:ErrorType}) {",
-      "    ${4:// manejo del error}",
-      "} finally {",
-      "    ${5:// limpieza}",
-      "}"
-    ],
-    "description": "Try/catch/finally"
-  },
-  "unwrap": {
-    "prefix": "unwrap",
-    "body": [
-      "${1:resultado}.unwrap_or(${2:valor_por_defecto})"
-    ],
-    "description": "Unwrap con valor por defecto"
-  },
-  "error propagation": {
-    "prefix": "prop",
-    "body": [
-      "${1:operacion}?"
-    ],
-    "description": "Propagación de errores con ?"
-  },
-
-  "async await": {
-    "prefix": "await",
-    "body": [
-      "let ${1:resultado} = await ${2:operacion_asincrona}();"
-    ],
-    "description": "Operación await"
-  },
-  "spawn task": {
-    "prefix": "spawn",
-    "body": [
-      "let ${1:handle} = spawn(async {",
-      "    ${2:// tarea asíncrona}",
-      "});"
-    ],
-    "description": "Crear tarea asíncrona"
-  },
-  "future": {
-    "prefix": "future",
-    "body": [
-      "let ${1:future}: Future<${2:int}> = async {",
-      "    ${3:// código asíncrono}",
-      "    return ${4:valor};",
-      "};"
-    ],
-    "description": "Future/Promise"
-  },
-
-  "import": {
-    "prefix": "import",
-    "body": [
-      "import ${1:modulo} from \"${2:ruta}\";"
-    ],
-    "description": "Importar módulo"
-  },
-  "import as": {
-    "prefix": "importas",
-    "body": [
-      "import ${1:modulo} from \"${2:ruta}\" as ${3:alias};"
-    ],
-    "description": "Importar con alias"
-  },
-  "import selective": {
-    "prefix": "imports",
-    "body": [
-      "import { ${1:funcion1}, ${2:funcion2} } from \"${3:modulo}\";"
-    ],
-    "description": "Importación selectiva"
-  },
-  "use": {
+  "use module": {
     "prefix": "use",
-    "body": [
-      "use ${1:libreria}::${2:modulo};"
-    ],
-    "description": "Usar librería"
+    "body": ["use \"${1:module}\""],
+    "description": "Import a standard library module"
   },
-  "module": {
-    "prefix": "module",
-    "body": [
-      "module ${1:nombre} {",
-      "    ${2:// contenido del módulo}",
-      "    ",
-      "    pub fn ${3:funcion_publica}() {",
-      "        $0",
-      "    }",
-      "}"
-    ],
-    "description": "Definición de módulo"
-  },
-  "export": {
-    "prefix": "export",
-    "body": [
-      "pub ${1:fn} ${2:nombre}() {",
-      "    $0",
-      "}"
-    ],
-    "description": "Exportar función/tipo"
-  },
-
-  "print": {
-    "prefix": "print",
-    "body": ["print(${1:mensaje});"],
-    "description": "Imprimir en consola"
+  "use as": {
+    "prefix": "usea",
+    "body": ["use \"${1:module}\" as ${0:alias}"],
+    "description": "Import under an alias"
   },
   "show": {
     "prefix": "show",
-    "body": ["show(${1:\"mensaje\"});"],
-    "description": "Mostrar mensaje (built-in Orion)"
+    "body": ["show ${0:value}"],
+    "description": "Print a value. Orion uses show, not print"
   },
-  "println": {
-    "prefix": "println",
-    "body": ["println(${1:\"mensaje\"});"],
-    "description": "Imprimir con nueva línea"
+  "show interpolated": {
+    "prefix": "showi",
+    "body": ["show \"${1:text} ${${2:name}}\""],
+    "description": "Print with string interpolation"
   },
-  "input": {
-    "prefix": "input",
-    "body": ["let ${1:entrada} = input(${2:\"Ingrese valor:\"});"],
-    "description": "Entrada de usuario"
+  "think": {
+    "prefix": "think",
+    "body": ["think \"${0:prompt}\""],
+    "description": "Native AI statement. Calls an external provider and needs an API key"
+  },
+  "await": {
+    "prefix": "await",
+    "body": ["${1:result} = await ${0:call()}"],
+    "description": "Wait for an async function"
+  },
+  "spawn": {
+    "prefix": "spawn",
+    "body": ["spawn ${0:job()}"],
+    "description": "Fire and forget on the thread pool"
+  },
+  "return": {
+    "prefix": "ret",
+    "body": ["return ${0:value}"],
+    "description": "Return a value"
+  },
+  "break": {
+    "prefix": "break",
+    "body": ["break"],
+    "description": "Exit the loop"
+  },
+  "continue": {
+    "prefix": "continue",
+    "body": ["continue"],
+    "description": "Next iteration"
+  },
+  "comment": {
+    "prefix": "--",
+    "body": ["-- $0"],
+    "description": "Line comment. Orion does not use //"
+  },
+  "todo": {
+    "prefix": "todo",
+    "body": ["-- TODO: $0"],
+    "description": "TODO comment"
+  },
+  "http server": {
+    "prefix": "serve",
+    "body": [
+      "fn ${1:router}(req) {",
+      "    if req[\"path\"] == \"${2:/ping}\" {",
+      "        return { \"status\": 200, \"body\": \"${3:pong}\" }",
+      "    }",
+      "    return { \"status\": 404, \"body\": \"not found\" }",
+      "}",
+      "",
+      "serve ${4:8080} ${1:router}"
+    ],
+    "description": "HTTP server. serve takes a port and a named handler function"
+  },
+  "json response": {
+    "prefix": "resjson",
+    "body": ["return { \"status\": ${1:200}, \"body\": {\"${2:ok}\": ${0:yes}} }"],
+    "description": "A dict or list body is serialized to JSON automatically"
+  },
+  "router": {
+    "prefix": "router",
+    "body": [
+      "use \"router\"",
+      "",
+      "fn ${1:handler}(req) {",
+      "    return { \"status\": 200, \"body\": req[\"params\"][\"${2:id}\"] }",
+      "}",
+      "",
+      "fn fallback(req) {",
+      "    return { \"status\": 404, \"body\": \"not found\" }",
+      "}",
+      "",
+      "r = router.new()",
+      "router.get(r, \"${3:/items/:id}\", \"${1:handler}\")",
+      "router.attach(r)",
+      "",
+      "serve ${4:8080} fallback"
+    ],
+    "description": "Declarative routing. Handlers are passed by NAME as a string, never as a lambda"
   },
   "read file": {
     "prefix": "readfile",
-    "body": [
-      "let ${1:contenido} = fs::read_to_string(\"${2:archivo.txt}\")?;"
-    ],
-    "description": "Leer archivo"
+    "body": ["use \"fs\"", "", "${1:content} = fs.read(\"${0:file.txt}\")"],
+    "description": "Read a file"
   },
   "write file": {
     "prefix": "writefile",
-    "body": [
-      "fs::write(\"${1:archivo.txt}\", ${2:contenido})?;"
-    ],
-    "description": "Escribir archivo"
+    "body": ["use \"fs\"", "", "fs.write(\"${1:file.txt}\", ${0:content})"],
+    "description": "Write a file"
   },
-
-  "test function": {
-    "prefix": "test",
-    "body": [
-      "#[test]",
-      "fn ${1:test_name}() {",
-      "    ${2:// preparación}",
-      "    let ${3:resultado} = ${4:funcion_a_probar}();",
-      "    ",
-      "    assert_eq!(${3:resultado}, ${5:valor_esperado});",
-      "}"
-    ],
-    "description": "Función de test"
+  "db query": {
+    "prefix": "dbquery",
+    "body": ["use \"db\"", "", "${1:rows} = db.query(\"${2:app.db}\", \"${0:SELECT * FROM items}\")"],
+    "description": "SQL query. Use parameters instead of string concatenation"
   },
-  "assert": {
-    "prefix": "assert",
-    "body": ["assert!(${1:condicion});"],
-    "description": "Assertion simple"
-  },
-  "assert equals": {
-    "prefix": "asserteq",
-    "body": ["assert_eq!(${1:actual}, ${2:esperado});"],
-    "description": "Assert igualdad"
-  },
-  "benchmark": {
-    "prefix": "bench",
-    "body": [
-      "#[bench]",
-      "fn ${1:bench_name}(b: &mut Bencher) {",
-      "    b.iter(|| {",
-      "        ${2:// código a medir}",
-      "    });",
-      "}"
-    ],
-    "description": "Función de benchmark"
-  },
-
-  "doc comment": {
-    "prefix": "doc",
-    "body": [
-      "/// ${1:Descripción de la función}",
-      "/// ",
-      "/// # Parámetros",
-      "/// * `${2:param}` - ${3:descripción del parámetro}",
-      "/// ",
-      "/// # Retorna",
-      "/// ${4:descripción del retorno}",
-      "/// ",
-      "/// # Ejemplos",
-      "/// ```",
-      "/// ${5:ejemplo_de_uso}",
-      "/// ```"
-    ],
-    "description": "Comentario de documentación completo"
-  },
-  "doc function": {
-    "prefix": "docfn",
-    "body": [
-      "/// ${1:Descripción}",
-      "/// ",
-      "/// # Parámetros",
-      "/// * `${2:param}` - ${3:descripción}",
-      "/// ",
-      "/// # Retorna",
-      "/// ${4:descripción del retorno}",
-      "fn ${5:nombre}(${6:parametros}) -> ${7:tipo} {",
-      "    $0",
-      "}"
-    ],
-    "description": "Función documentada"
-  },
-  "module doc": {
-    "prefix": "moddoc",
-    "body": [
-      "//! # ${1:Nombre del Módulo}",
-      "//! ",
-      "//! ${2:Descripción del módulo}",
-      "//! ",
-      "//! ## Ejemplos",
-      "//! ```",
-      "//! ${3:ejemplo}",
-      "//! ```"
-    ],
-    "description": "Documentación de módulo"
-  },
-
-  "line comment": {
-    "prefix": "--",
-    "body": [
-      "-- ${1:comentario}"
-    ],
-    "description": "Comentario de línea Orion"
-  },
-  "block comment": {
-    "prefix": "/*",
-    "body": [
-      "/*",
-      " * ${1:comentario de bloque}",
-      " */"
-    ],
-    "description": "Comentario de bloque"
-  },
-  "todo comment": {
-    "prefix": "todo",
-    "body": [
-      "-- TODO: ${1:descripción de la tarea}"
-    ],
-    "description": "Comentario TODO"
-  },
-  "fixme comment": {
-    "prefix": "fixme",
-    "body": [
-      "-- FIXME: ${1:descripción del problema}"
-    ],
-    "description": "Comentario FIXME"
-  },
-  "note comment": {
-    "prefix": "note",
-    "body": [
-      "-- NOTE: ${1:nota importante}"
-    ],
-    "description": "Nota importante"
-  },
-
-  "return statement": {
-    "prefix": "ret",
-    "body": ["return ${1:valor};"],
-    "description": "Statement de retorno"
-  },
-  "break statement": {
-    "prefix": "break",
-    "body": ["break;"],
-    "description": "Break en bucle"
-  },
-  "continue statement": {
-    "prefix": "continue",
-    "body": ["continue;"],
-    "description": "Continue en bucle"
-  },
-  "yield statement": {
-    "prefix": "yield",
-    "body": ["yield ${1:valor};"],
-    "description": "Yield para generadores"
-  },
-  "string template": {
-    "prefix": "template",
-    "body": [
-      "\"${1:texto} \\${${2:variable}} ${3:más texto}\""
-    ],
-    "description": "String con interpolación"
-  },
-  "raw string": {
-    "prefix": "raw",
-    "body": [
-      "r\"${1:string sin escape}\""
-    ],
-    "description": "String literal crudo"
-  },
-  "multiline string": {
-    "prefix": "multiline",
-    "body": [
-      "\"\"\"",
-      "${1:string multilínea}",
-      "\"\"\""
-    ],
-    "description": "String multilínea"
-  },
-
-  "orion program": {
+  "main program": {
     "prefix": "program",
     "body": [
-      "//! Programa Orion",
-      "//! Autor: ${1:nombre}",
-      "//! Descripción: ${2:descripción}",
+      "-- ${1:description}",
+      "",
+      "use \"${2:fs}\"",
       "",
       "fn main() {",
       "    $0",
-      "}"
+      "}",
+      "",
+      "main()"
     ],
-    "description": "Plantilla básica de programa"
-  },
-  "cli program": {
-    "prefix": "cliprog",
-    "body": [
-      "//! Programa CLI en Orion",
-      "",
-      "import std::env;",
-      "import std::process;",
-      "",
-      "fn main() {",
-      "    let args = env::args().collect::<Vec<String>>();",
-      "    ",
-      "    if args.len() < 2 {",
-      "        eprintln!(\"Uso: {} ${1:argumentos}\", args[0]);",
-      "        process::exit(1);",
-      "    }",
-      "    ",
-      "    ${2:// lógica del programa}",
-      "}"
-    ],
-    "description": "Programa CLI con argumentos"
-  },
-  "web server": {
-    "prefix": "webserver",
-    "body": [
-      "//! Servidor web básico en Orion",
-      "",
-      "import web::{ Server, Router, Request, Response };",
-      "",
-      "fn main() {",
-      "    let mut router = Router::new();",
-      "    ",
-      "    router.get(\"/\", |req: Request| -> Response {",
-      "        Response::ok(\"¡Hola desde Orion!\")",
-      "    });",
-      "    ",
-      "    let server = Server::new(\"127.0.0.1:8080\");",
-      "    server.run(router);",
-      "}"
-    ],
-    "description": "Servidor web básico"
+    "description": "Program skeleton"
   }
 }
