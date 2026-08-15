@@ -2,7 +2,7 @@
   "name": "oriondev",
   "displayName": "Orion Language",
   "description": "Full support for the Orion programming language: syntax highlighting, IntelliSense, real compiler diagnostics, watch mode, test explorer, REPL, route explorer, shape diagram and more.",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "publisher": "AngelZapata",
   "author": {
     "name": "Angel Zapata",
@@ -410,8 +410,8 @@
     "vscode:prepublish": "echo 'Ready'",
     "copy-bin": "node scripts/copy-bin.js",
     "check-snippets": "node scripts/check_snippets.js",
-    "package": "npm run copy-bin && vsce package",
-    "publish": "npm run copy-bin && vsce publish"
+    "package": "vsce package",
+    "publish": "vsce publish"
   },
   "dependencies": {
     "vscode-languageclient": "^8.1.0",

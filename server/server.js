@@ -234,6 +234,32 @@ function formatSignature(sig) {
 		+ '\n)' + tail;
 }
 
+// Pinta la firma a partir de los datos ESTRUCTURADOS que manda el compilador
+// (`params` con nombre/tipo/opcional y `returns`), no partiendo la cadena.
+//
+// La diferencia se nota en las firmas con listas o dicts dentro, como
+// `gui.fields([["Etiqueta", "valor"], …], opts?)`: troceando texto por comas
+// había que rendirse y enseñarlas de una tirada, porque partirlas las rompía.
+// Con los parámetros ya separados por el compilador eso no puede pasar.
+//
+// Se reparte igual que Pylance: corta cuando hay muchos parámetros o la línea se
+// va de largo, y se queda en una sola cuando cabe.
+function renderStructuredSignature(entry) {
+	const params = entry.params || [];
+	const head = entry.signature.slice(0, entry.signature.indexOf('('));
+	if (!head || params.length === 0) return formatSignature(entry.signature);
+
+	const partes = params.map(p => {
+		const opt = p.optional ? '?' : '';
+		return p.type ? `${p.name}${opt}: ${p.type}` : `${p.name}${opt}`;
+	});
+	const ret = entry.returns ? ` -> ${entry.returns}` : '';
+	const unaLinea = `${head}(${partes.join(', ')})${ret}`;
+
+	if (partes.length < 4 && unaLinea.length <= 72) return unaLinea;
+	return `${head}(\n    ${partes.join(',\n    ')}\n)${ret}`;
+}
+
 // Construye el markdown de hover de una entrada del registro (estilo Python/Pylance):
 // la clase del símbolo va como prefijo dentro del bloque de código, p.ej.
 // (módulo gui) gui.field(placeholder, {id?, ...estilo})
@@ -242,7 +268,19 @@ function renderBuiltinEntry(entry) {
 		: entry.kind === 'builtin' ? 'función incorporada'
 		: entry.kind === 'method'  ? `método de ${entry.owner}`
 		: entry.owner ? `módulo ${entry.owner}` : '';
-	let md = `\`\`\`orion\n${tag ? `(${tag}) ` : ''}${formatSignature(entry.signature)}\n\`\`\`\n\n${entry.description}\n`;
+	const firma = renderStructuredSignature(entry);
+	let md = `\`\`\`orion\n${tag ? `(${tag}) ` : ''}${firma}\n\`\`\`\n\n${entry.description}\n`;
+
+	// Los parámetros con tipo se repiten en una lista bajo la descripción: en la
+	// firma se leen de corrido y aquí se ven uno a uno, que es donde se mira
+	// cuando la duda es "¿este cuál era?". Solo se muestra si hay tipos; sin
+	// ellos la lista sería repetir los nombres sin aportar nada.
+	const conTipo = (entry.params || []).filter(p => p.type);
+	if (conTipo.length > 0) {
+		md += '\n' + conTipo
+			.map(p => `- \`${p.name}\`: *${p.type}*${p.optional ? ' — opcional' : ''}`)
+			.join('\n') + '\n';
+	}
 	if (entry.example) md += `\n**Ejemplo:**\n\`\`\`orion\n${entry.example}\n\`\`\`\n`;
 	return md;
 }
@@ -1238,7 +1276,7 @@ class OrionAnalyzer {
 		// Count = signs outside strings and function-call arguments (keyword args use = too)
 		const lineNoStrings = trimmed.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '');
 		const isInsideFnCall = /\w+\s*\(/.test(lineNoStrings);
-		const eqCount = (lineNoStrings.match(/(?<![=!<>])=(?!=)/g) || []).length;
+		const eqCount = (lineNoStrings.match(/(?<![=!<>])=(?![=>])/g) || []).length;
 		if (eqCount > 1 && !lineNoStrings.includes("==") && !lineNoStrings.includes("!=") && !isInsideFnCall) {
 			diagnostics.push({
 				severity: DiagnosticSeverity.Error,
