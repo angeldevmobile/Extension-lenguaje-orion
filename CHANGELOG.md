@@ -2,6 +2,14 @@
 
 All notable changes to the "orion-lang" extension will be documented in this file.
 
+## [0.8.3] - 2026-08-15
+
+### Fixed
+- **Lambdas were reported as a syntax error.** `f = (a, b) => a * b` produced `Múltiples asignaciones en una línea no permitidas`. The rule counts `=` signs outside strings and excluded `==`, but not the `=>` of a lambda, so every lambda assignment counted two of them. Chained assignment (`a = b = c`), which is what the rule exists to catch, is still reported.
+
+### Changed
+- **Hovers are built from structured signature data instead of by splitting text.** The compiler now sends each parameter on its own (name, type, whether it is optional) together with the return type, and the hover is rendered from that. Signatures carrying a list or a dict inside — `gui.fields([["Etiqueta", "valor"], …], opts?)` — had to be shown on a single line, because splitting them on commas tore them apart; they now format correctly. Long signatures wrap one parameter per line, the way Pylance does, and parameters that declare a type are listed under the description.
+
 ## [0.8.2] - 2026-07-27
 
 ### Fixed
