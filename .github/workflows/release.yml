@@ -1,112 +1,87 @@
 # Repositorio migrado a angeldevmobile/Extension-lenguaje-orion (2025).
-name: Build & Package VSIX (multiplataforma)
+name: Empaquetar y publicar la extensión
 
-# Compila el binario nativo de Orion en cada SO y empaqueta un .vsix
-# ESPECÍFICO POR PLATAFORMA (vsce --target), que es lo que exige el Marketplace
-# para extensiones que traen binarios nativos. En push de un tag `v*` también
-# PUBLICA al Marketplace (requiere el secret VSCE_PAT).
+# La extensión NO trae el compilador dentro: lo descarga de la última release
+# de angeldevmobile/Orion la primera vez que hace falta (ver `_resolveExistingOrion`
+# en extension.js, que mira la config del usuario, el binario descargado y el
+# build del workspace — nunca un `bin/` empaquetado).
 #
-# El código del LENGUAJE vive en otro repo (angeldevmobile/Orion); se clona aquí
-# para compilar el binario de cada plataforma. Si ese repo fuera PRIVADO, añade
-# un secret con permiso de lectura y pásalo a actions/checkout (ver más abajo).
+# Por eso aquí se empaqueta UN SOLO VSIX, sin `--target` y sin compilar Rust.
+# Antes este workflow clonaba el lenguaje, lo compilaba en tres sistemas y
+# metía un binario de ~65 MB por plataforma que el código nunca llegaba a usar.
+#
+#   · workflow_dispatch → empaqueta y sube el VSIX como artefacto. NO publica.
+#     Sirve para probar el flujo sin tocar el Marketplace.
+#   · tag v*            → empaqueta y PUBLICA (requiere el secret VSCE_PAT).
 
 on:
-  workflow_dispatch:        # permite lanzarlo a mano desde la pestaña Actions
+  workflow_dispatch:
   push:
-    tags: ['v*']            # v0.8.0, v0.8.1, ... → build + publish
+    tags: ['v*']
 
 permissions:
   contents: read
 
 jobs:
-  package:
-    name: ${{ matrix.target }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false      # que un SO no tumbe a los demás
-      matrix:
-        include:
-          - os: windows-latest
-            target: win32-x64
-            binName: orion.exe
-          - os: ubuntu-latest
-            target: linux-x64
-            binName: orion
-          - os: macos-14          # Apple Silicon
-            target: darwin-arm64
-            binName: orion
+  publicar:
+    name: VSIX
+    runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout extensión
-        uses: actions/checkout@v4
-
-      - name: Checkout lenguaje (orion-vm)
-        uses: actions/checkout@v4
-        with:
-          repository: angeldevmobile/Orion
-          path: lang
-          # Si Orion.git es PRIVADO, descomenta y crea el secret ORION_REPO_TOKEN
-          # (un PAT con permiso 'repo' de solo lectura):
-          # token: ${{ secrets.ORION_REPO_TOKEN }}
-
-      - name: Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache de compilación Rust
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: lang/orion-vm
-
-      # Dependencias de sistema para las crates nativas (egui/winit, ssh2, tls).
-      # Ajusta si la compilación se queja de alguna lib faltante.
-      - name: Dependencias de sistema (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            pkg-config libssl-dev libssh2-1-dev \
-            libx11-dev libxkbcommon-dev libwayland-dev \
-            libgl1-mesa-dev libxcb1-dev
-
-      - name: Compilar orion (release)
-        working-directory: lang/orion-vm
-        run: cargo build --release
-
-      - name: Copiar binario al bundle bin/<target>/
-        shell: bash
-        run: |
-          mkdir -p "bin/${{ matrix.target }}"
-          cp "lang/orion-vm/target/release/${{ matrix.binName }}" "bin/${{ matrix.target }}/${{ matrix.binName }}"
-          # el binario debe ser ejecutable en mac/linux
-          chmod +x "bin/${{ matrix.target }}/${{ matrix.binName }}" || true
+      - uses: actions/checkout@v4
 
       - name: Node
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      - name: Instalar dependencias de la extensión
+      - name: Instalar dependencias
         run: npm ci
 
-      - name: Empaquetar VSIX (por plataforma)
-        shell: bash
+      # El tag y la versión del package.json tienen que decir lo mismo: si no,
+      # el Marketplace publicaría una versión distinta de la que anuncia el tag
+      # (o rechazaría la subida por duplicada, ya en mitad del proceso).
+      - name: El tag coincide con package.json
+        if: startsWith(github.ref, 'refs/tags/v')
         run: |
-          npx --yes @vscode/vsce package --target "${{ matrix.target }}" \
-            -o "orion-lang-${{ matrix.target }}.vsix"
+          tag="${GITHUB_REF_NAME#v}"
+          pkg=$(node -p "require('./package.json').version")
+          echo "tag=$tag  package.json=$pkg"
+          if [ "$tag" != "$pkg" ]; then
+            echo "::error::El tag v$tag no coincide con la versión $pkg de package.json."
+            exit 1
+          fi
+
+      # El mismo compilador que le va a tocar al usuario: la extensión descarga
+      # el de la última release, así que los snippets se validan contra ese y
+      # no contra uno de desarrollo.
+      - name: Descargar el compilador de Orion
+        run: |
+          curl -fsSL -o /tmp/orion \
+            https://github.com/angeldevmobile/Orion/releases/latest/download/orion-linux-x64
+          chmod +x /tmp/orion
+          /tmp/orion --version
+
+      # Compila cada snippet y cada ejemplo de docs.json. Un snippet que no
+      # compila no se lee: se INSERTA, y rompe el archivo de quien lo acepta.
+      # Hasta la 0.8.2 había 54 de 94 que no compilaban, así que esto es una
+      # puerta de verdad y no un adorno.
+      - name: Verificar snippets y ejemplos
+        run: node scripts/check_snippets.js /tmp/orion
+
+      - name: Empaquetar VSIX
+        run: npx --yes @vscode/vsce package -o "oriondev-${{ github.sha }}.vsix"
 
       - name: Subir el VSIX como artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: vsix-${{ matrix.target }}
-          path: 'orion-lang-*.vsix'
+          name: vsix
+          path: 'oriondev-*.vsix'
           if-no-files-found: error
 
-      # Publica SOLO cuando el disparador es un tag v* y hay PAT configurado.
-      - name: Publicar al Marketplace (solo en tags v*)
+      # Publica SOLO en tags v*, y solo si hay PAT configurado.
+      - name: Publicar al Marketplace
         if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: |
-          npx --yes @vscode/vsce publish --target "${{ matrix.target }}" \
-            --packagePath "orion-lang-${{ matrix.target }}.vsix"
+        run: npx --yes @vscode/vsce publish --packagePath "oriondev-${{ github.sha }}.vsix"
